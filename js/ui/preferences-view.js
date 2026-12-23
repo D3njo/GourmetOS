@@ -2,12 +2,14 @@ import {
   getPreferences,
   savePreferences,
   saveSpoonacularApiKey,
-  clearPlanSelections
+  clearPlanSelections,
+  getLocale as getStoredLocale,
+  getAiConfig,
+  saveAiConfig
 } from '../storage.js';
 import { clearRecipePool, refreshRecipeCatalog, getSyncStatus, invalidateRecipeCache } from '../recipes.js';
 import { getSpoonacularQuota } from '../spoonacular-api.js';
-import { getExcludeOptions, getDietPreferenceOptions, t } from '../i18n.js';
-import { getLocale as getStoredLocale } from '../storage.js';
+import { getExcludeOptions, getDietPreferenceOptions, setLocale, t } from '../i18n.js';
 import { setUnitSystem } from '../units.js';
 import { bridge } from '../app-bridge.js';
 import { state } from '../app-state.js';
@@ -16,6 +18,7 @@ import { updateAppStatus } from './app-status.js';
 import {
   renderCustomExclusions,
   renderFavoritesList,
+  renderCookHistoryList,
   renderWeatherStatus
 } from './today-view.js';
 import { renderMealBoostPreferences, renderHomeInventorySection } from './home-inventory-view.js';
@@ -48,13 +51,39 @@ function renderDietPreferences(prefs) {
   });
 }
 
+function syncAiProviderVisibility(provider) {
+  const byokFields = $('#ai-byok-fields');
+  const endpointRow = $('#ai-endpoint-row');
+  if (byokFields) byokFields.hidden = provider === 'local';
+  if (endpointRow) endpointRow.hidden = provider !== 'custom';
+}
+
+function renderAiSettings() {
+  const cfg = getAiConfig();
+  const providerEl = $('#ai-provider-select');
+  const keyEl = $('#ai-api-key');
+  const modelEl = $('#ai-model');
+  const endpointEl = $('#ai-endpoint');
+  const autoEl = $('#ai-auto-mode');
+
+  if (providerEl) providerEl.value = cfg.provider || 'local';
+  if (keyEl) keyEl.value = cfg.apiKey || '';
+  if (modelEl) modelEl.value = cfg.model || '';
+  if (endpointEl) endpointEl.value = cfg.endpoint || '';
+  if (autoEl) autoEl.value = cfg.autoMode || 'smart';
+  syncAiProviderVisibility(cfg.provider || 'local');
+}
+
 export async function renderPreferences() {
   const excludeContainer = $('#exclude-tags');
   const unitSelect = $('#unit-select');
+  const localeSelect = $('#locale-select');
   const prefs = getPreferences();
 
+  if (localeSelect) localeSelect.value = prefs.locale || getStoredLocale() || 'en';
   if (unitSelect) unitSelect.value = prefs.unitSystem || 'metric';
 
+  renderAiSettings();
   renderDietPreferences(prefs);
   renderMealBoostPreferences(prefs);
   renderHomeInventorySection();
@@ -87,6 +116,7 @@ export async function renderPreferences() {
   renderCustomExclusions();
   await renderRecipeSourceSettings();
   await renderFavoritesList();
+  await renderCookHistoryList();
 }
 
 export function updatePoolSyncProgress(progress) {
@@ -152,6 +182,15 @@ export async function renderRecipeSourceSettings() {
 }
 
 export function bindPreferences() {
+  $('#locale-select')?.addEventListener('change', async (e) => {
+    const next = e.target.value === 'de' ? 'de' : 'en';
+    savePreferences({ locale: next });
+    setLocale(next);
+    invalidateRecipeCache();
+    await bridge.refreshPlan();
+    await renderPreferences();
+  });
+
   $('#unit-select')?.addEventListener('change', async (e) => {
     savePreferences({ unitSystem: e.target.value });
     setUnitSystem(e.target.value);
@@ -159,6 +198,28 @@ export function bindPreferences() {
     bridge.renderShoppingList();
     if (state.view === 'week') bridge.renderWeekView();
     renderWeatherStatus();
+  });
+
+  $('#ai-provider-select')?.addEventListener('change', (e) => {
+    const provider = e.target.value;
+    saveAiConfig({ provider });
+    syncAiProviderVisibility(provider);
+  });
+
+  $('#ai-api-key')?.addEventListener('change', (e) => {
+    saveAiConfig({ apiKey: e.target.value });
+  });
+
+  $('#ai-model')?.addEventListener('change', (e) => {
+    saveAiConfig({ model: e.target.value });
+  });
+
+  $('#ai-endpoint')?.addEventListener('change', (e) => {
+    saveAiConfig({ endpoint: e.target.value });
+  });
+
+  $('#ai-auto-mode')?.addEventListener('change', (e) => {
+    saveAiConfig({ autoMode: e.target.value });
   });
 
   $('#spoonacular-key')?.addEventListener('change', (e) => {

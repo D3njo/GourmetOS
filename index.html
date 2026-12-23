@@ -34,8 +34,8 @@
         <div class="flex items-center gap-3 min-w-0">
           <div class="accent-bar"></div>
           <div class="min-w-0">
-            <p class="text-[11px] uppercase tracking-[0.14em] text-muted m-0 font-semibold" data-i18n="appVersion">GourmetOS v2.0</p>
-            <h1 class="font-serif text-xl font-semibold m-0 tracking-tight truncate" data-i18n="appTitle">Today's Menu</h1>
+            <p class="text-[11px] uppercase tracking-[0.14em] text-muted m-0 font-semibold" data-i18n="appVersion">GourmetOS v2.1</p>
+            <h1 id="header-view-title" class="font-serif text-xl font-semibold m-0 tracking-tight truncate" data-i18n="appTitle">Today's Menu</h1>
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
@@ -81,8 +81,12 @@
             <h2 id="hero-title" class="font-serif text-2xl font-semibold m-0 mb-2 leading-tight">…</h2>
             <p id="hero-desc" class="text-muted text-sm m-0 mb-3 leading-relaxed"></p>
             <div id="hero-tags"></div>
+            <div id="today-rec-reasons" class="rec-reasons mt-2" hidden></div>
             <div class="hero-actions mt-3 flex flex-wrap gap-2 items-center">
               <button type="button" id="btn-favorite" class="fav-btn ripple-host" aria-label="Favorite">♡</button>
+              <div id="today-star-rating" class="star-rating" role="group" data-i18n="rateDish" data-i18n-attr="aria-label"></div>
+              <button type="button" id="btn-mark-cooked" class="edit-recipe-btn ripple-host" data-i18n="markCooked"></button>
+              <button type="button" id="btn-open-ai-chef" class="edit-recipe-btn ai-chef-btn ripple-host" data-i18n="aiChefOpen"></button>
               <button type="button" id="btn-edit-recipe" class="edit-recipe-btn ripple-host" style="display:none" data-i18n="editRecipe"></button>
               <button type="button" id="recipe-source-badge" class="tag saffron source-badge-btn" hidden></button>
             </div>
@@ -133,9 +137,12 @@
       </section>
 
       <section id="view-week" class="view" aria-label="Week">
-        <div class="flex items-center gap-3 mb-4">
-          <div class="accent-bar"></div>
-          <h2 class="section-title m-0" data-i18n="weekTitle"></h2>
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-3">
+            <div class="accent-bar"></div>
+            <h2 class="section-title m-0" data-i18n="weekTitle"></h2>
+          </div>
+          <button type="button" id="btn-week-ai-chef" class="slot-swap-btn ripple-host" data-i18n="aiChefOpen"></button>
         </div>
         <p class="text-muted text-sm mb-4" data-i18n="weekIntro"></p>
         <div id="week-story" class="week-story card glass mb-3" hidden></div>
@@ -157,6 +164,60 @@
         </div>
       </section>
 
+      <section id="view-explore" class="view" aria-label="Explore">
+        <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+          <div class="flex items-center gap-3">
+            <div class="accent-bar"></div>
+            <h2 class="section-title m-0" data-i18n="exploreTitle"></h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-explore-ai-chef" class="slot-swap-btn ripple-host" data-i18n="aiChefOpen"></button>
+            <button type="button" id="btn-explore-new-custom" class="slot-expand-btn ripple-host" data-i18n="newCustomRecipe"></button>
+          </div>
+        </div>
+        <p class="text-muted text-sm mb-4" data-i18n="exploreIntro"></p>
+
+        <div class="card glass mb-3">
+          <input type="search" id="explore-search" class="pref-input w-full mb-3" data-i18n="exploreSearchPlaceholder" data-i18n-attr="placeholder">
+
+          <div id="explore-source-pills" class="explore-source-pills mb-3" role="group">
+            <button type="button" class="pill active" data-source="all" aria-pressed="true" data-i18n="exploreFilterAll"></button>
+            <button type="button" class="pill" data-source="original" aria-pressed="false" data-i18n="exploreSourceOriginal"></button>
+            <button type="button" class="pill" data-source="ai" aria-pressed="false" data-i18n="exploreSourceAi"></button>
+            <button type="button" class="pill" data-source="custom" aria-pressed="false" data-i18n="exploreSourceCustom"></button>
+            <button type="button" class="pill" data-source="favorites" aria-pressed="false" data-i18n="exploreSourceFavorites"></button>
+            <button type="button" class="pill" data-source="offline" aria-pressed="false" data-i18n="exploreSourceOffline"></button>
+          </div>
+
+          <div class="explore-filters-grid">
+            <select id="explore-family-filter" class="pref-select" aria-label="Dish style"></select>
+            <select id="explore-meal-filter" class="pref-select" aria-label="Meal type">
+              <option value="all" data-i18n="exploreFilterAll"></option>
+              <option value="breakfast" data-i18n="mealType_breakfast"></option>
+              <option value="brunch" data-i18n="mealType_brunch"></option>
+              <option value="lunch" data-i18n="mealType_lunch"></option>
+              <option value="dinner" data-i18n="mealType_dinner"></option>
+              <option value="snack" data-i18n="mealType_snack"></option>
+            </select>
+            <select id="explore-effort-filter" class="pref-select" aria-label="Effort">
+              <option value="all" data-i18n="exploreFilterAll"></option>
+              <option value="quick" data-i18n="effortQuick"></option>
+              <option value="medium" data-i18n="effortMedium"></option>
+              <option value="elaborate" data-i18n="effortElaborate"></option>
+            </select>
+            <select id="explore-weather-filter" class="pref-select" aria-label="Weather">
+              <option value="all" data-i18n="exploreFilterAll"></option>
+              <option value="mild" data-i18n="weatherMildLabel"></option>
+              <option value="hot" data-i18n="weatherHotLabel"></option>
+              <option value="cold" data-i18n="weatherColdLabel"></option>
+            </select>
+          </div>
+        </div>
+
+        <p id="explore-count" class="text-muted text-xs font-semibold uppercase tracking-widest mb-2"></p>
+        <div id="explore-list" class="explore-list"></div>
+      </section>
+
       <section id="view-preferences" class="view" aria-label="Preferences">
         <div class="flex items-center gap-3 mb-4">
           <div class="accent-bar"></div>
@@ -166,10 +227,66 @@
 
         <div class="card glass">
           <div class="pref-row">
+            <span class="font-semibold text-sm" data-i18n="language"></span>
+            <select id="locale-select" class="pref-select">
+              <option value="en" data-i18n="languageEn">English</option>
+              <option value="de" data-i18n="languageDe">Deutsch</option>
+            </select>
+          </div>
+          <div class="pref-row" style="border-bottom:none">
             <span class="font-semibold text-sm" data-i18n="units"></span>
             <select id="unit-select" class="pref-select">
               <option value="metric" data-i18n="unitsMetric">Metric</option>
               <option value="imperial" data-i18n="unitsImperial">Imperial</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card glass mt-4">
+          <p class="text-[12px] uppercase tracking-widest font-bold accent-saffron m-0 mb-2" data-i18n="aiSettingsTitle"></p>
+          <p class="text-muted text-xs mb-3" data-i18n="aiSettingsHint"></p>
+          <div class="pref-row">
+            <span class="font-semibold text-sm" data-i18n="aiProvider"></span>
+            <select id="ai-provider-select" class="pref-select">
+              <option value="local" data-i18n="aiProviderLocal"></option>
+              <option value="openai" data-i18n="aiProviderOpenai"></option>
+              <option value="gemini" data-i18n="aiProviderGemini"></option>
+              <option value="openrouter" data-i18n="aiProviderOpenrouter"></option>
+              <option value="custom" data-i18n="aiProviderCustom"></option>
+            </select>
+          </div>
+          <div id="ai-byok-fields" hidden>
+            <div class="pref-row">
+              <div>
+                <p class="m-0 font-semibold text-sm" data-i18n="aiApiKey"></p>
+                <p class="m-0 text-muted text-xs mt-1" data-i18n="aiApiKeyHint"></p>
+              </div>
+              <input type="password" id="ai-api-key" class="pref-input pref-input-wide" autocomplete="off" placeholder="sk-…">
+            </div>
+            <div class="pref-row">
+              <div>
+                <p class="m-0 font-semibold text-sm" data-i18n="aiModel"></p>
+                <p class="m-0 text-muted text-xs mt-1" data-i18n="aiModelHint"></p>
+              </div>
+              <input type="text" id="ai-model" class="pref-input pref-input-wide" autocomplete="off" placeholder="gpt-4o-mini / gemini-2.5-flash">
+            </div>
+            <div id="ai-endpoint-row" class="pref-row" hidden>
+              <div>
+                <p class="m-0 font-semibold text-sm" data-i18n="aiEndpoint"></p>
+                <p class="m-0 text-muted text-xs mt-1" data-i18n="aiEndpointHint"></p>
+              </div>
+              <input type="url" id="ai-endpoint" class="pref-input pref-input-wide" autocomplete="off" placeholder="http://localhost:11434/v1/chat/completions">
+            </div>
+          </div>
+          <div class="pref-row" style="border-bottom:none">
+            <div>
+              <p class="m-0 font-semibold text-sm" data-i18n="aiAutoMode"></p>
+              <p class="m-0 text-muted text-xs mt-1" data-i18n="aiAutoModeHint"></p>
+            </div>
+            <select id="ai-auto-mode" class="pref-select">
+              <option value="smart" data-i18n="aiAutoSmart"></option>
+              <option value="always" data-i18n="aiAutoAlways"></option>
+              <option value="off" data-i18n="aiAutoOff"></option>
             </select>
           </div>
         </div>
@@ -218,6 +335,11 @@
         <div class="card glass mt-4">
           <p class="text-[12px] uppercase tracking-widest font-bold accent-saffron m-0 mb-2" data-i18n="favorites"></p>
           <div id="favorites-list"></div>
+        </div>
+
+        <div class="card glass mt-4">
+          <p class="text-[12px] uppercase tracking-widest font-bold accent-saffron m-0 mb-2" data-i18n="cookHistoryTitle"></p>
+          <div id="cook-history-list"></div>
         </div>
 
         <div class="card glass mt-4">
@@ -310,6 +432,13 @@
         </svg>
         <span data-i18n="navWeek"></span>
       </button>
+      <button type="button" class="dock-btn ripple-host" data-view="explore">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <circle cx="11" cy="11" r="7"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <span data-i18n="navExplore"></span>
+      </button>
       <button type="button" class="dock-btn ripple-host" data-view="preferences">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
           <line x1="4" y1="21" x2="4" y2="14"/>
@@ -342,6 +471,56 @@
     </div>
   </div>
 
+  <div id="ai-chef-modal" class="editor-modal" hidden aria-hidden="true">
+    <div class="editor-backdrop" data-close-ai-chef></div>
+    <div class="editor-panel glass" role="dialog" aria-modal="true" aria-labelledby="ai-chef-modal-title">
+      <div class="editor-header">
+        <div>
+          <h3 id="ai-chef-modal-title" class="font-serif m-0" data-i18n="aiChefTitle"></h3>
+          <p id="ai-chef-provider-badge" class="text-muted text-xs m-0 mt-1"></p>
+        </div>
+        <button type="button" class="editor-close" data-close-ai-chef data-i18n="closeEditor" data-i18n-attr="aria-label">×</button>
+      </div>
+      <p class="text-muted text-xs m-0 mb-3" data-i18n="aiChefSubtitle"></p>
+      <form id="ai-chef-form" class="editor-form">
+        <label class="editor-label"><span data-i18n="aiChefCraving"></span>
+          <input type="text" id="ai-chef-craving" class="pref-input w-full" data-i18n="aiChefCravingPlaceholder" data-i18n-attr="placeholder">
+        </label>
+        <div class="explore-filters-grid">
+          <label class="editor-label"><span data-i18n="aiChefMealType"></span>
+            <select id="ai-chef-meal-type" class="pref-select w-full">
+              <option value="dinner" data-i18n="mealType_dinner"></option>
+              <option value="lunch" data-i18n="mealType_lunch"></option>
+              <option value="breakfast" data-i18n="mealType_breakfast"></option>
+              <option value="brunch" data-i18n="mealType_brunch"></option>
+              <option value="snack" data-i18n="mealType_snack"></option>
+            </select>
+          </label>
+          <label class="editor-label"><span data-i18n="aiChefEffort"></span>
+            <select id="ai-chef-effort" class="pref-select w-full">
+              <option value="quick" data-i18n="effortQuick"></option>
+              <option value="medium" selected data-i18n="effortMedium"></option>
+              <option value="elaborate" data-i18n="effortElaborate"></option>
+            </select>
+          </label>
+          <label class="editor-label"><span data-i18n="aiChefFamily"></span>
+            <select id="ai-chef-family" class="pref-select w-full"></select>
+          </label>
+          <label class="editor-label"><span data-i18n="aiChefTargetDay"></span>
+            <select id="ai-chef-target-day" class="pref-select w-full"></select>
+          </label>
+        </div>
+        <label class="pref-row" style="cursor:pointer; border-bottom:none; padding: 4px 0;">
+          <span class="text-sm" data-i18n="aiChefUsePantry"></span>
+          <input type="checkbox" id="ai-chef-use-pantry" checked style="width:18px;height:18px;accent-color:var(--color-matcha)">
+        </label>
+        <p id="ai-chef-error" class="text-xs m-0" style="color:#ef5350" hidden></p>
+        <button type="submit" id="btn-ai-generate" class="slot-swap-btn w-full" data-i18n="aiChefGenerate"></button>
+      </form>
+      <div id="ai-chef-preview" class="mt-3" hidden></div>
+    </div>
+  </div>
+
   <div id="recipe-editor-modal" class="editor-modal" hidden aria-hidden="true">
     <div class="editor-backdrop" data-close-editor></div>
     <div class="editor-panel glass" role="dialog" aria-modal="true" aria-labelledby="editor-title">
@@ -351,12 +530,41 @@
       </div>
       <form id="recipe-editor-form" class="editor-form">
         <input type="hidden" id="editor-recipe-id">
+        <input type="hidden" id="editor-mode" value="override">
         <label class="editor-label"><span data-i18n="editorName"></span>
-          <input type="text" id="editor-name" class="pref-input w-full">
+          <input type="text" id="editor-name" class="pref-input w-full" required>
         </label>
         <label class="editor-label"><span data-i18n="editorDescription"></span>
           <textarea id="editor-description" class="pref-input w-full" rows="2"></textarea>
         </label>
+        <div id="editor-custom-fields" class="explore-filters-grid" hidden>
+          <label class="editor-label"><span data-i18n="editorCuisine"></span>
+            <input type="text" id="editor-cuisine" class="pref-input w-full" placeholder="Mediterranean">
+          </label>
+          <label class="editor-label"><span data-i18n="editorMealType"></span>
+            <select id="editor-meal-type" class="pref-select w-full">
+              <option value="dinner" data-i18n="mealType_dinner"></option>
+              <option value="lunch" data-i18n="mealType_lunch"></option>
+              <option value="breakfast" data-i18n="mealType_breakfast"></option>
+              <option value="brunch" data-i18n="mealType_brunch"></option>
+              <option value="snack" data-i18n="mealType_snack"></option>
+            </select>
+          </label>
+          <label class="editor-label"><span data-i18n="editorEffort"></span>
+            <select id="editor-effort" class="pref-select w-full">
+              <option value="quick" data-i18n="effortQuick"></option>
+              <option value="medium" selected data-i18n="effortMedium"></option>
+              <option value="elaborate" data-i18n="effortElaborate"></option>
+            </select>
+          </label>
+          <label class="editor-label"><span data-i18n="editorWeather"></span>
+            <select id="editor-weather" class="pref-select w-full">
+              <option value="mild" data-i18n="weatherMildLabel"></option>
+              <option value="hot" data-i18n="weatherHotLabel"></option>
+              <option value="cold" data-i18n="weatherColdLabel"></option>
+            </select>
+          </label>
+        </div>
         <label class="editor-label"><span data-i18n="editorIngredients"></span>
           <textarea id="editor-ingredients" class="pref-input w-full" rows="5"></textarea>
         </label>

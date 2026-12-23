@@ -1728,3 +1728,222 @@ button:focus:not(:focus-visible),
   flex: 1;
   min-height: 44px;
 }
+
+/* Interactive Cook Mode Timer & Finish Rating */
+.cook-timer-box,
+.cook-finish-box {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 16px;
+}
+
+.cook-timer-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cook-timer-display {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-matcha);
+  margin-right: auto;
+}
+
+.cook-timer-display.timer-done {
+  color: var(--color-saffron);
+}
+
+/* Star Ratings */
+.star-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.star-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px 2px;
+  cursor: pointer;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.star-btn:hover {
+  transform: scale(1.15);
+}
+
+.star-btn.active {
+  color: var(--color-saffron);
+}
+
+/* Recommendation badges & AI Chef button */
+.rec-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rec-badge {
+  background: var(--color-matcha-dim);
+  color: var(--color-matcha);
+}
+
+.ai-chef-btn {
+  border-color: color-mix(in srgb, var(--color-saffron) 55%, transparent);
+  color: var(--color-saffron);
+}
+
+/* Week Nutrition & Variety Dashboard */
+.nutrition-dashboard {
+  margin-top: 8px;
+}
+
+.macro-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.macro-seg {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.macro-protein {
+  background: var(--color-matcha);
+}
+
+.macro-carbs {
+  background: var(--color-saffron);
+}
+
+.macro-fat {
+  background: #42a5f5;
+}
+
+.macro-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.macro-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+
+.nutrition-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Explore View */
+.explore-source-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.explore-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.explore-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.explore-card {
+  padding: 14px;
+  border-radius: 18px;
+}
+
+.explore-card-top {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.explore-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.explore-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.explore-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.explore-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fav-btn-sm {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.danger-btn {
+  color: #ef5350;
+  border-color: rgba(239, 83, 80, 0.35);
+}
+
+/* AI Chef Preview Card */
+.ai-preview-card {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.ai-preview-list {
+  padding-left: 18px;
+  line-height: 1.5;
+}
+
+.flex-wrap { flex-wrap: wrap; }
+.text-lg { font-size: 18px; }
+

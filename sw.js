@@ -27,6 +27,7 @@ const CORE_URLS = [
   './js/ui/app-status.js',
   './js/ui/cook-mode.js',
   './js/ui/ai-chef-modal.js',
+  './js/ui/explore-view.js',
   './js/weather-buckets.js',
   './js/storage.js',
   './js/weather.js',

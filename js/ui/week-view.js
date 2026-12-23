@@ -14,6 +14,8 @@ import { filterAllowedIngredients } from '../exclusions.js';
 import { formatIngredientDisplayName } from '../ingredient-normalize.js';
 import { getMealCount, setMealCount } from '../meal-plan.js';
 import { cycleSlotAlternative } from '../plan-engine.js';
+import { inferDishFamily, dishFamilyLabelKey } from '../dish-family.js';
+import { summarizeWeekNutrition } from '../nutrition-balance.js';
 import { t, tFmt, weatherLabelKey } from '../i18n.js';
 import { formatTemperature as formatTempUnits } from '../units.js';
 import { weatherIcon } from '../weather.js';
@@ -49,6 +51,19 @@ function homeInventoryTags(recipe) {
     )}</span>`;
   }
   return html;
+}
+
+function recReasonBadges(recipe) {
+  const reasons = Array.isArray(recipe?._recReasons) ? recipe._recReasons : [];
+  if (!reasons.length) return '';
+  return reasons
+    .slice(0, 2)
+    .map((key) => {
+      const label = t(`recReason_${key}`);
+      if (!label || label === `recReason_${key}`) return '';
+      return `<span class="tag tag-sm rec-badge">${escapeHtml(label)}</span>`;
+    })
+    .join('');
 }
 
 function renderSlotIngredients(recipe) {
@@ -92,19 +107,58 @@ function renderSlotIngredients(recipe) {
   );
 }
 
+function renderWeekNutritionDashboard(storyEl, weeklyPlan) {
+  const composition = computeCompositionScore(weeklyPlan);
+  const story = buildWeekStory(weeklyPlan);
+  const nut = summarizeWeekNutrition(weeklyPlan);
+
+  storyEl.hidden = false;
+  storyEl.innerHTML = `
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <p class="text-[11px] uppercase tracking-widest font-bold accent-matcha m-0">${escapeHtml(t('weekNutritionTitle'))}</p>
+      <span class="tag tag-sm saffron">${composition.score}/100</span>
+    </div>
+    <p class="week-story-text m-0 mb-2">${escapeHtml(story)}</p>
+    <p class="week-composition m-0 mb-3">${escapeHtml(compositionSummary(composition))}</p>
+    ${
+      nut.mealCount > 0
+        ? `
+    <div class="nutrition-dashboard">
+      <div class="macro-bar" aria-hidden="true">
+        <div class="macro-seg macro-protein" style="width:${nut.proteinPct}%"></div>
+        <div class="macro-seg macro-carbs" style="width:${nut.carbsPct}%"></div>
+        <div class="macro-seg macro-fat" style="width:${nut.fatPct}%"></div>
+      </div>
+      <div class="macro-legend">
+        <span><i class="macro-dot macro-protein"></i>${escapeHtml(t('weekNutritionProtein'))} ${nut.proteinPct}% (${nut.avgProteinG}g)</span>
+        <span><i class="macro-dot macro-carbs"></i>${escapeHtml(t('weekNutritionCarbs'))} ${nut.carbsPct}%</span>
+        <span><i class="macro-dot macro-fat"></i>${escapeHtml(t('weekNutritionFat'))} ${nut.fatPct}%</span>
+      </div>
+      <div class="nutrition-pills mt-2">
+        <span class="tag tag-sm">${escapeHtml(tFmt('weekNutritionAvgKcal', { kcal: nut.avgKcal }))}</span>
+        <span class="tag tag-sm">${escapeHtml(tFmt('weekNutritionVeggieMeals', { n: nut.veggieMeals }))}</span>
+        <span class="tag tag-sm">${escapeHtml(tFmt('weekNutritionPlantMeals', { n: nut.plantMeals }))}</span>
+        ${nut.seafoodMeals > 0 ? `<span class="tag tag-sm">${escapeHtml(tFmt('weekNutritionSeafoodMeals', { n: nut.seafoodMeals }))}</span>` : ''}
+      </div>
+    </div>`
+        : ''
+    }
+  `;
+}
+
+export function bindWeekActions() {
+  $('#btn-week-ai-chef')?.addEventListener('click', () => {
+    bridge.openAiChefModal();
+  });
+}
+
 export function renderWeekView() {
   const container = $('#week-matrix');
   if (!container || !state.weeklyPlan) return;
 
   const storyEl = $('#week-story');
   if (storyEl) {
-    const composition = computeCompositionScore(state.weeklyPlan);
-    const story = buildWeekStory(state.weeklyPlan);
-    storyEl.hidden = false;
-    storyEl.innerHTML = `
-      <p class="week-story-text m-0 mb-2">${escapeHtml(story)}</p>
-      <p class="week-composition m-0">${escapeHtml(compositionSummary(composition))}</p>
-    `;
+    renderWeekNutritionDashboard(storyEl, state.weeklyPlan);
   }
 
   const todayStr = localTodayStr();
@@ -137,6 +191,8 @@ export function renderWeekView() {
           </div>`;
           }
 
+          const family = inferDishFamily(r);
+
           return `
           <div class="meal-slot-card glass-inner">
             <div class="meal-slot-header">
@@ -144,10 +200,11 @@ export function renderWeekView() {
               <div class="meal-slot-info">
                 <span class="meal-slot-type">${escapeHtml(slot.mealTypeLabel)}</span>
                 <h4 class="meal-slot-title">${escapeHtml(r.name)}</h4>
-                <span class="tag tag-sm">${escapeHtml(r.technique)}</span>
+                <span class="tag tag-sm">${escapeHtml(t(dishFamilyLabelKey(family)))}</span>
                 <span class="tag tag-sm effort-tag">${recipeEffortBadge(r)}</span>
                 <span class="tag tag-sm">${slotSourceLabel(r)}${r.isCustomized ? ' · ' + t('sourceCustomized') : ''}${isOnlineOnly(r) ? ' · ' + t('onlineOnlyRecipe') : ''}</span>
                 ${r.tier === 'premium' ? `<span class="tag tag-sm premium-tag">${t('premiumBadge')}</span>` : ''}
+                ${recReasonBadges(r)}
                 ${homeInventoryTags(r)}
               </div>
             </div>
