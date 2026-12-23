@@ -9,7 +9,8 @@ import {
   saveShoppingScope
 } from './storage.js';
 import { invalidateRecipeCache, getActiveRecipeFromPlan, syncRecipePool } from './recipes.js';
-import { buildWeeklyPlan, getTodayDay, getTodayDayKey, refreshSlotInPlan } from './plan-engine.js';
+import { buildWeeklyPlan, getTodayDay, getTodayDayKey, refreshSlotInPlan, registerAutoAiPlannerHook } from './plan-engine.js';
+import { createAutoAiPlannerHook } from './ai-recipe-engine.js';
 import { hasStrictFilterActive, isRecipeStub } from './exclusions.js';
 import {
   t,
@@ -34,6 +35,7 @@ import {
   openRecipeEditor
 } from './ui/today-view.js';
 import { bindCookMode } from './ui/cook-mode.js';
+import { bindAiChefModal, openAiChefModal } from './ui/ai-chef-modal.js';
 import { renderWeekView } from './ui/week-view.js';
 import {
   renderPreferences,
@@ -306,6 +308,7 @@ function wireBridge() {
   bridge.renderPreferences = renderPreferences;
   bridge.renderShoppingList = renderShoppingList;
   bridge.openRecipeEditor = openRecipeEditor;
+  bridge.openAiChefModal = openAiChefModal;
   bridge.getActiveSlot = getActiveSlot;
   bridge.resetMenuManual = resetMenuManual;
   bridge.showStatusToast = showStatusToast;
@@ -313,6 +316,7 @@ function wireBridge() {
 
 async function init() {
   initPwaDisplayMode();
+  registerAutoAiPlannerHook(createAutoAiPlannerHook());
   wireBridge();
   initLocaleAndUnits();
   initTheme();
@@ -330,6 +334,7 @@ async function init() {
   bindRecipeEditor();
   bindCustomExclusions();
   bindCookMode();
+  bindAiChefModal();
   bindRipples();
 
   $('#theme-toggle')?.addEventListener('click', toggleTheme);
