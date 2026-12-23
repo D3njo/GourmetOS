@@ -1,10 +1,12 @@
-/** Favorites, user-generated recipes, and per-recipe customization overrides */
+/** Favorites, ratings, user-generated recipes, and per-recipe customization overrides */
 
-import { getItem, setItem, STORAGE_KEYS } from './storage.js';
+import { getItem, setItem } from './storage.js';
 
 const KEYS = {
   favorites: 'gourmetos_favorites',
-  overrides: 'gourmetos_recipe_overrides'
+  overrides: 'gourmetos_recipe_overrides',
+  ratings: 'gourmetos_recipe_ratings',
+  customRecipes: 'gourmetos_custom_recipes'
 };
 
 export function getFavorites() {
@@ -22,6 +24,54 @@ export function toggleFavorite(recipeId) {
   else list.push(recipeId);
   setItem(KEYS.favorites, list);
   return list.includes(recipeId);
+}
+
+export function getRatings() {
+  const raw = getItem(KEYS.ratings, {});
+  return raw && typeof raw === 'object' ? raw : {};
+}
+
+export function getUserRating(recipeId) {
+  const val = getRatings()[recipeId];
+  return typeof val === 'number' && val >= 1 && val <= 5 ? val : 0;
+}
+
+export function setUserRating(recipeId, stars) {
+  if (!recipeId) return 0;
+  const all = getRatings();
+  const clamped = Math.max(0, Math.min(5, Math.round(Number(stars) || 0)));
+  if (clamped === 0) {
+    delete all[recipeId];
+  } else {
+    all[recipeId] = clamped;
+  }
+  setItem(KEYS.ratings, all);
+  return clamped;
+}
+
+export function getCustomRecipes() {
+  const raw = getItem(KEYS.customRecipes, []);
+  return Array.isArray(raw) ? raw : [];
+}
+
+export function saveCustomRecipe(recipe) {
+  if (!recipe?.id) return null;
+  const all = getCustomRecipes().filter((r) => r.id !== recipe.id);
+  const record = {
+    ...recipe,
+    isCustom: true,
+    hasFullData: true,
+    onlineOnly: false,
+    updatedAt: new Date().toISOString()
+  };
+  all.unshift(record);
+  setItem(KEYS.customRecipes, all);
+  return record;
+}
+
+export function deleteCustomRecipe(recipeId) {
+  const all = getCustomRecipes().filter((r) => r.id !== recipeId);
+  setItem(KEYS.customRecipes, all);
 }
 
 export function getRecipeOverrides() {

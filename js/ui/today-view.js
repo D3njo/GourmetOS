@@ -2,16 +2,16 @@ import {
   getPreferences,
   savePreferences,
   getWeatherMode,
-  getActivePlanModeKey,
-  getLocale as getStoredLocale
+  getLocale as getStoredLocale,
+  recordCookedRecipe,
+  getCookedRecipeEntries
 } from '../storage.js';
 import { getUnitSystem as getStoredUnitSystem } from '../units.js';
 import { invalidateRecipeCache, loadRecipes } from '../recipes.js';
-import { isOnlineOnly } from '../recipe-loader.js';
+import { isOnlineOnly, recipeImageUrl } from '../recipe-loader.js';
 import { scaleIngredients, scaleSteps, formatAmount } from '../portions.js';
 import { formatIngredientDisplayName } from '../ingredient-normalize.js';
-import { filterAllowedIngredients } from '../exclusions.js';
-import { recipeImageUrl } from '../recipe-loader.js';
+import { filterAllowedIngredients, inferRecipeExcludeTags } from '../exclusions.js';
 import {
   setManualWeather,
   clearManualWeather,
@@ -20,6 +20,7 @@ import {
   refreshForecast
 } from '../weather.js';
 import { getTodayDay, getTodayDayKey, cycleSlotAlternative } from '../plan-engine.js';
+import { inferDishFamily, dishFamilyLabelKey } from '../dish-family.js';
 import { t, tFmt, effortLabelKey, weatherLabelKey } from '../i18n.js';
 import { formatTemperature as formatTempUnits } from '../units.js';
 import {
@@ -30,11 +31,16 @@ import {
   hasRecipeOverride,
   applyRecipeOverride,
   cloneRecipeForEdit,
-  getFavorites
+  getFavorites,
+  getUserRating,
+  setUserRating,
+  saveCustomRecipe
 } from '../recipe-store.js';
 import {
   ingredientsToText,
   stepsToText,
+  textToIngredients,
+  textToSteps,
   overrideFromForm
 } from '../recipe-editor.js';
 import { getRecipeSourceLabel, getRecipeSourceUrl } from '../recipe-api.js';
@@ -84,6 +90,49 @@ export function renderWeatherStatus() {
   }
 }
 
+function renderTodayRecReasons(recipe) {
+  const el = $('#today-rec-reasons');
+  if (!el) return;
+  const reasons = Array.isArray(recipe?._recReasons) ? recipe._recReasons : [];
+  const badges = reasons
+    .map((key) => {
+      const label = t(`recReason_${key}`);
+      if (!label || label === `recReason_${key}`) return '';
+      return `<span class="tag tag-sm rec-badge">${escapeHtml(label)}</span>`;
+    })
+    .filter(Boolean);
+
+  if (!badges.length) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  el.hidden = false;
+  el.innerHTML = badges.join('');
+}
+
+function renderTodayStarRating(recipe) {
+  const el = $('#today-star-rating');
+  if (!el || !recipe) return;
+  const rating = getUserRating(recipe.id);
+  el.innerHTML = [1, 2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<button type="button" class="star-btn ${n <= rating ? 'active' : ''}" data-today-star="${n}" aria-label="${escapeAttr(tFmt('ratingLabel', { n }))}">${n <= rating ? '★' : '☆'}</button>`
+    )
+    .join('');
+
+  el.querySelectorAll('[data-today-star]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.recipe) return;
+      const stars = Number(btn.dataset.todayStar) || 0;
+      const current = getUserRating(state.recipe.id);
+      setUserRating(state.recipe.id, current === stars ? 0 : stars);
+      renderTodayStarRating(state.recipe);
+    });
+  });
+}
+
 export function renderTodayView() {
   const slot = bridge.getActiveSlot();
   const recipe = slot?.selected ?? state.recipe;
@@ -130,16 +179,21 @@ export function renderTodayView() {
     const effortBadge = formatEffortBadge(recipe);
     const todayDay = getTodayDay(state.weeklyPlan);
     const effort = todayDay?.effortLevel ?? recipe.effort ?? 'medium';
+    const family = inferDishFamily(recipe);
     heroTags.innerHTML = `
-      <span class="tag">${recipe.technique}</span>
-      <span class="tag saffron">${recipe.flavor_profile}</span>
-      <span class="tag effort-tag">${t(effortLabelKey(effort))} · ${effortBadge}</span>
-      ${recipe.tier === 'premium' ? `<span class="tag premium-tag">${t('premiumBadge')}</span>` : ''}
-      ${recipe.chef ? `<span class="tag chef-tag">${recipe.chef}</span>` : ''}
-      ${isOnlineOnly(recipe) ? `<span class="tag online-tag">${t('onlineOnlyRecipe')}</span>` : ''}
-      ${slot ? `<span class="tag">${slot.mealTypeLabel}</span>` : ''}
+      <span class="tag">${escapeHtml(t(dishFamilyLabelKey(family)))}</span>
+      <span class="tag">${escapeHtml(recipe.technique)}</span>
+      <span class="tag saffron">${escapeHtml(recipe.flavor_profile)}</span>
+      <span class="tag effort-tag">${escapeHtml(t(effortLabelKey(effort)))} · ${escapeHtml(effortBadge)}</span>
+      ${recipe.tier === 'premium' ? `<span class="tag premium-tag">${escapeHtml(t('premiumBadge'))}</span>` : ''}
+      ${recipe.chef ? `<span class="tag chef-tag">${escapeHtml(recipe.chef)}</span>` : ''}
+      ${isOnlineOnly(recipe) ? `<span class="tag online-tag">${escapeHtml(t('onlineOnlyRecipe'))}</span>` : ''}
+      ${slot ? `<span class="tag">${escapeHtml(slot.mealTypeLabel)}</span>` : ''}
     `;
   }
+
+  renderTodayRecReasons(recipe);
+  renderTodayStarRating(recipe);
 
   if (weatherBadge) {
     const mode = getWeatherMode();
@@ -242,7 +296,7 @@ export function renderRecipeMeta(recipe) {
   }
 
   if (editBtn) {
-    editBtn.style.display = isFavorite(recipe.id) ? 'inline-flex' : 'none';
+    editBtn.style.display = !isOnlineOnly(recipe) ? 'inline-flex' : 'none';
     editBtn.dataset.recipeId = recipe.id;
   }
 
@@ -291,7 +345,24 @@ export function bindRecipeMetaActions() {
     toggleFavorite(id);
     renderRecipeMeta(state.recipe);
     if (state.view === 'preferences') await renderFavoritesList();
-    await bridge.refreshPlan();
+    if (state.view === 'explore') await bridge.renderExploreView();
+  });
+
+  $('#btn-mark-cooked')?.addEventListener('click', async () => {
+    if (!state.recipe) return;
+    recordCookedRecipe(state.recipe);
+    bridge.showStatusToast(tFmt('markedCookedToast', { name: state.recipe.name }));
+    if (state.view === 'preferences') await renderCookHistoryList();
+  });
+
+  $('#btn-open-ai-chef')?.addEventListener('click', () => {
+    const slot = bridge.getActiveSlot();
+    const todayDay = getTodayDay(state.weeklyPlan);
+    bridge.openAiChefModal({
+      mealType: slot?.mealType || 'dinner',
+      effortLevel: todayDay?.effortLevel || 'medium',
+      dayKey: getTodayDayKey()
+    });
   });
 
   $('#btn-edit-recipe')?.addEventListener('click', () => {
@@ -309,7 +380,7 @@ function getFocusableElements(container) {
 }
 
 function trapEditorFocus(e) {
-  const panel = $('.editor-panel');
+  const panel = $('#recipe-editor-modal .editor-panel');
   if (!panel || e.key !== 'Tab') return;
 
   const focusables = getFocusableElements(panel);
@@ -336,33 +407,87 @@ function onEditorKeydown(e) {
   trapEditorFocus(e);
 }
 
+function setBackgroundInert(inert) {
+  const shell = $('.app-shell');
+  const dock = $('.bottom-dock');
+  const bar = $('#portion-bar');
+  if (shell) shell.inert = inert;
+  if (dock) dock.inert = inert;
+  if (bar) bar.inert = inert;
+}
+
+function openEditorModalShell() {
+  const modal = $('#recipe-editor-modal');
+  editorFocusReturn = document.activeElement;
+  modal.hidden = false;
+  modal.setAttribute('aria-hidden', 'false');
+  setBackgroundInert(true);
+  document.body.classList.add('no-scroll');
+  document.addEventListener('keydown', onEditorKeydown);
+  $('#editor-name')?.focus();
+}
+
 export async function openRecipeEditor(recipeId) {
   const db = await loadRecipes();
   const base = db.recipes.find((r) => r.id === recipeId);
   if (!base) return;
 
-  const recipe = applyRecipeOverride(base);
+  const isCustom = String(recipeId).startsWith('custom-') || base.isCustom;
+  const recipe = isCustom ? base : applyRecipeOverride(base);
   const clone = cloneRecipeForEdit(recipe);
 
   $('#editor-recipe-id').value = recipeId;
+  $('#editor-mode').value = isCustom ? 'custom' : 'override';
+  const titleEl = $('#editor-title');
+  if (titleEl) titleEl.textContent = t('editRecipe');
+  const customFields = $('#editor-custom-fields');
+  if (customFields) customFields.hidden = !isCustom;
+  const restoreBtn = $('#btn-restore-recipe');
+  if (restoreBtn) restoreBtn.hidden = isCustom;
+
   $('#editor-name').value = clone.name;
   $('#editor-description').value = clone.description;
   $('#editor-ingredients').value = ingredientsToText(clone.ingredients);
   $('#editor-steps').value = stepsToText(clone.steps);
 
-  const modal = $('#recipe-editor-modal');
-  editorFocusReturn = document.activeElement;
-  modal.hidden = false;
-  modal.setAttribute('aria-hidden', 'false');
-  document.body.classList.add('no-scroll');
-  document.addEventListener('keydown', onEditorKeydown);
-  $('#editor-name')?.focus();
+  if (isCustom) {
+    $('#editor-cuisine').value = recipe.cuisine || 'Home';
+    $('#editor-meal-type').value = recipe.meal_type?.[0] || 'dinner';
+    $('#editor-effort').value = recipe.effort || 'medium';
+    $('#editor-weather').value = recipe.weather_primary || 'mild';
+  }
+
+  openEditorModalShell();
+}
+
+export function openNewCustomRecipe() {
+  $('#editor-recipe-id').value = '';
+  $('#editor-mode').value = 'custom';
+  const titleEl = $('#editor-title');
+  if (titleEl) titleEl.textContent = t('createCustomRecipeTitle');
+  const customFields = $('#editor-custom-fields');
+  if (customFields) customFields.hidden = false;
+  const restoreBtn = $('#btn-restore-recipe');
+  if (restoreBtn) restoreBtn.hidden = true;
+
+  $('#editor-name').value = '';
+  $('#editor-description').value = '';
+  $('#editor-cuisine').value = 'Mediterranean';
+  $('#editor-meal-type').value = 'dinner';
+  $('#editor-effort').value = 'medium';
+  $('#editor-weather').value = state.weatherTag || 'mild';
+  $('#editor-ingredients').value = '250 g chicken breast\n200 g broccoli\n1 tbsp olive oil\n2 cloves garlic';
+  $('#editor-steps').value =
+    'Prep and season all ingredients.\nSear in olive oil until golden.\nFinish with herbs and serve warm.';
+
+  openEditorModalShell();
 }
 
 export function closeRecipeEditor() {
   const modal = $('#recipe-editor-modal');
   modal.hidden = true;
   modal.setAttribute('aria-hidden', 'true');
+  setBackgroundInert(false);
   document.body.classList.remove('no-scroll');
   document.removeEventListener('keydown', onEditorKeydown);
   if (editorFocusReturn && typeof editorFocusReturn.focus === 'function') {
@@ -378,7 +503,48 @@ export function bindRecipeEditor() {
 
   $('#recipe-editor-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const mode = $('#editor-mode')?.value || 'override';
     const recipeId = $('#editor-recipe-id').value;
+
+    if (mode === 'custom') {
+      const name = $('#editor-name').value.trim();
+      if (!name) return;
+      const ingredients = textToIngredients($('#editor-ingredients').value);
+      const steps = textToSteps($('#editor-steps').value);
+      const cuisine = $('#editor-cuisine')?.value.trim() || 'Home';
+      const mealType = $('#editor-meal-type')?.value || 'dinner';
+      const effort = $('#editor-effort')?.value || 'medium';
+      const weather = $('#editor-weather')?.value || 'mild';
+
+      const draft = {
+        id: recipeId || undefined,
+        name,
+        description: $('#editor-description').value.trim() || `${cuisine} homemade dish.`,
+        cuisine,
+        technique: 'Home Cooked',
+        flavor_profile: 'Balanced · Homemade',
+        meal_type: [mealType],
+        effort,
+        weather_primary: weather,
+        weather_tags: [weather, 'mild'],
+        base_portions: 2,
+        ingredients,
+        steps
+      };
+      const family = inferDishFamily(draft);
+      draft.dish_family = family;
+      draft.image = `./assets/dishes/${family}.svg`;
+      draft.exclude_tags = inferRecipeExcludeTags(draft);
+
+      saveCustomRecipe(draft);
+      closeRecipeEditor();
+      invalidateRecipeCache();
+      await bridge.refreshPlan();
+      if (state.view === 'explore') await bridge.renderExploreView();
+      bridge.showStatusToast(t('customRecipeSaved'));
+      return;
+    }
+
     const db = await loadRecipes();
     const base = db.recipes.find((r) => r.id === recipeId);
     if (!base) return;
@@ -442,7 +608,7 @@ export async function renderFavoritesList() {
   const ids = getFavorites();
 
   if (!ids.length) {
-    container.innerHTML = `<p class="text-muted text-sm m-0">${t('noFavorites')}</p>`;
+    container.innerHTML = `<p class="text-muted text-sm m-0">${escapeHtml(t('noFavorites'))}</p>`;
     return;
   }
 
@@ -454,7 +620,11 @@ export async function renderFavoritesList() {
       return `
       <div class="fav-row">
         <span class="fav-row-name">${escapeHtml(r.name)}${customized ? ` <span class="tag tag-sm">${escapeHtml(t('sourceCustomized'))}</span>` : ''}</span>
-        <button type="button" class="slot-swap-btn fav-edit-btn" data-recipe-id="${escapeAttr(id)}">${escapeHtml(t('editRecipe'))}</button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" class="slot-expand-btn fav-cook-btn" data-recipe-id="${escapeAttr(id)}">${escapeHtml(t('cookAgain'))}</button>
+          <button type="button" class="slot-swap-btn fav-edit-btn" data-recipe-id="${escapeAttr(id)}">${escapeHtml(t('editRecipe'))}</button>
+          <button type="button" class="exclusion-chip-remove fav-remove-btn" data-recipe-id="${escapeAttr(id)}" aria-label="${escapeAttr(t('removeFavorite'))}">×</button>
+        </div>
       </div>
     `;
     })
@@ -462,6 +632,62 @@ export async function renderFavoritesList() {
 
   container.querySelectorAll('.fav-edit-btn').forEach((btn) => {
     btn.addEventListener('click', () => openRecipeEditor(btn.dataset.recipeId));
+  });
+
+  container.querySelectorAll('.fav-cook-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.recipeId;
+      await bridge.applySlotSelection(getTodayDayKey(), state.todaySlotIndex || 0, id);
+      const rec = db.recipes.find((x) => x.id === id);
+      bridge.showStatusToast(tFmt('exploreAddedToday', { name: rec?.name || id }));
+    });
+  });
+
+  container.querySelectorAll('.fav-remove-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      toggleFavorite(btn.dataset.recipeId);
+      await renderFavoritesList();
+      if (state.recipe?.id === btn.dataset.recipeId) renderRecipeMeta(state.recipe);
+    });
+  });
+}
+
+export async function renderCookHistoryList() {
+  const container = $('#cook-history-list');
+  if (!container) return;
+
+  const entries = getCookedRecipeEntries(30).slice(0, 12);
+  if (!entries.length) {
+    container.innerHTML = `<p class="text-muted text-sm m-0">${escapeHtml(t('cookHistoryEmpty'))}</p>`;
+    return;
+  }
+
+  const db = await loadRecipes();
+  const byId = new Map(db.recipes.map((r) => [r.id, r]));
+
+  container.innerHTML = entries
+    .map((entry) => {
+      const rec = byId.get(entry.id);
+      const name = rec?.name || entry.name || entry.id;
+      return `
+      <div class="fav-row">
+        <div class="min-w-0">
+          <div class="fav-row-name truncate">${escapeHtml(name)}</div>
+          <div class="text-muted text-xs">${escapeHtml(tFmt('cookedAt', { date: entry.date }))}</div>
+        </div>
+        <button type="button" class="slot-expand-btn history-cook-btn" data-recipe-id="${escapeAttr(entry.id)}">${escapeHtml(t('cookAgain'))}</button>
+      </div>
+    `;
+    })
+    .join('');
+
+  container.querySelectorAll('.history-cook-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.recipeId;
+      await bridge.applySlotSelection(getTodayDayKey(), state.todaySlotIndex || 0, id);
+      const rec = byId.get(id);
+      bridge.showStatusToast(tFmt('exploreAddedToday', { name: rec?.name || id }));
+    });
   });
 }
 

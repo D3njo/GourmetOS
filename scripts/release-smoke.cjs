@@ -74,7 +74,10 @@ function checkShellMarkup() {
   const requiredIds = [
     'view-today',
     'view-week',
+    'view-explore',
     'view-preferences',
+    'ai-chef-modal',
+    'locale-select',
     'home-inventory',
     'shopping-list',
     'portion-bar',
@@ -85,6 +88,7 @@ function checkShellMarkup() {
   }
   if (!html.includes('data-view="today"')) fail('index.html missing dock today button');
   if (!html.includes('data-view="week"')) fail('index.html missing dock week button');
+  if (!html.includes('data-view="explore"')) fail('index.html missing dock explore button');
   if (!html.includes('data-view="preferences"')) fail('index.html missing dock preferences button');
   if (!html.includes('skip-to-main')) fail('index.html missing skip link');
   if (!html.includes('id="app-status-text"')) fail('index.html missing app status text');

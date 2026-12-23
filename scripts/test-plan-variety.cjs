@@ -133,10 +133,83 @@ async function main() {
   const ctx = { weatherTag: 'mild', mealType: 'dinner', effortLevel: 'medium' };
   const before = scoreFresh(recipe, ctx).score;
   assert(penaltyFresh('thai-green-curry') === 0, 'fresh recipe should have no recent penalty');
-  recordFresh(['thai-green-curry'], '2026-06-12');
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  recordFresh(['thai-green-curry'], todayStr);
   const after = scoreFresh(recipe, ctx).score;
   assert(after < before, 'recently served recipe should score lower after recordPlanRecipeIds');
-  assert(penaltyFresh('thai-green-curry', new Date('2026-06-12')) === -15, 'same-day penalty is -15');
+  assert(penaltyFresh('thai-green-curry', today) === -15, 'same-day penalty is -15');
+
+  // 7-day all-cold rainy week simulation against the full 128-recipe original catalog
+  const fs = require('fs');
+  const originalData = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'data', 'recipes-original.json'), 'utf8')
+  );
+  const { inferDishFamily } = await loadEsm('js/dish-family.js');
+  const {
+    createWeekDiversity,
+    trackWeekRecipe,
+    commitDayDiversity,
+    violatesWeeklyCaps,
+    computeCompositionScore
+  } = await loadEsm('js/week-composition.js');
+
+  const coldWeekRecipes = (originalData.recipes || []).map((r) => ({
+    ...r,
+    dish_family: r.dish_family || inferDishFamily(r)
+  }));
+
+  for (let run = 0; run < 5; run++) {
+    stubLocalStorage();
+    const diversity = createWeekDiversity();
+    const weeklyPlan = [];
+    const families = new Set();
+    const cuisines = new Set();
+    const usedIds = new Set();
+    let soupCount = 0;
+
+    for (let dayIdx = 0; dayIdx < 7; dayIdx++) {
+      const effortLevel = dayIdx >= 5 ? 'elaborate' : dayIdx % 2 === 0 ? 'quick' : 'medium';
+      const candidates = coldWeekRecipes.filter((r) => {
+        if (usedIds.has(r.id)) return false;
+        if (!(r.meal_type || []).includes('dinner')) return false;
+        // Soft cold blending: allow cold OR mild non-soup
+        const isCold = r.weather_primary === 'cold' || (r.weather_tags || []).includes('cold');
+        const isMildNonSoup =
+          (r.weather_primary === 'mild' || (r.weather_tags || []).includes('mild')) &&
+          r.dish_family !== 'soup_stew';
+        if (!isCold && !isMildNonSoup) return false;
+        if (violatesWeeklyCaps(r, diversity)) return false;
+        return true;
+      });
+      const ranked = rankRecipes(candidates, {
+        weatherTag: 'cold',
+        mealType: 'dinner',
+        effortLevel,
+        dayIndex: dayIdx,
+        weekDiversity: diversity
+      });
+      const pickedId = pickFromRankedList(ranked, dayIdx);
+      const picked = candidates.find((c) => c.id === pickedId) || ranked[0];
+      assert(picked, `day ${dayIdx} must select a recipe`);
+      assert(!usedIds.has(picked.id), `duplicate recipe ${picked.id} in same cold week`);
+      usedIds.add(picked.id);
+      const fam = inferDishFamily(picked);
+      if (fam === 'soup_stew') soupCount += 1;
+      families.add(fam);
+      if (picked.cuisine) cuisines.add(picked.cuisine);
+      trackWeekRecipe(picked, diversity);
+      commitDayDiversity(diversity, [picked]);
+      weeklyPlan.push({ dayKey: `d${dayIdx}`, slots: [{ selected: picked }] });
+    }
+
+    assert(soupCount <= 1, `cold rainy week must have at most 1 soup_stew, got ${soupCount}`);
+    assert(usedIds.size === 7, `7-day week must have 7 unique recipes, got ${usedIds.size}`);
+    assert(families.size >= 5, `cold rainy week should have >= 5 distinct dish families, got ${families.size}`);
+    assert(cuisines.size >= 4, `cold rainy week should have >= 4 distinct cuisines, got ${cuisines.size}`);
+    const comp = computeCompositionScore(weeklyPlan);
+    assert(comp.score >= 65, `expected composition score >= 65, got ${comp.score}`);
+  }
 
   console.log('test-plan-variety: all passed');
 }

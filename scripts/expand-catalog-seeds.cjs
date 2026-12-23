@@ -43,7 +43,7 @@ function sourceLabel(url) {
 }
 
 function buildSeed(entry) {
-  const category = entry.cuisine || 'Miscellaneous';
+  const category = entry.source?.category || entry.cuisine || 'Miscellaneous';
   const tech = TECHNIQUE_BY_CATEGORY[category] || 'Classic';
   const chef = entry.chef || chefFromSource(entry.source?.url, entry.name);
   const label = sourceLabel(entry.source?.url);

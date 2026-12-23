@@ -14,10 +14,13 @@ import { enrichRecipeComplexity } from './recipe-complexity.js';
 import { enrichEditorial } from './editorial-recipe.js';
 import { mapSpoonacularRecipe } from './spoonacular-api.js';
 import { getSpoonacularApiKey } from './storage.js';
+import { getCustomRecipes } from './recipe-store.js';
 import { hasStrictFilterActive, isRecipeAllowed } from './exclusions.js';
 
 let indexCache = null;
 let indexById = null;
+let originalCache = null;
+let originalById = null;
 
 function normalizeTitleForMatch(text) {
   return (text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -56,7 +59,10 @@ function reconcileRecipeImage(recipe, entry, meal) {
 
 export function recipeImageUrl(recipe) {
   const base = recipe?.image || '';
-  if (!base) return '';
+  if (!base) return './assets/dishes/other.svg';
+  if (base.startsWith('./') || base.startsWith('/') || base.startsWith('data:')) {
+    return base;
+  }
   const v = recipe.idMeal || recipe.id || '';
   return base.includes('?') ? base : `${base}${v ? `?v=${encodeURIComponent(v)}` : ''}`;
 }
@@ -66,6 +72,22 @@ export async function ensureIndexLoaded() {
   indexCache = await loadRecipeIndex();
   indexById = new Map(indexCache.entries.map((e) => [e.id, e]));
   return indexCache;
+}
+
+export async function ensureOriginalLoaded() {
+  if (originalCache) return originalCache;
+  try {
+    const res = await fetch('./data/recipes-original.json');
+    if (res.ok) {
+      originalCache = await res.json();
+    } else {
+      originalCache = { recipes: [] };
+    }
+  } catch {
+    originalCache = { recipes: [] };
+  }
+  originalById = new Map((originalCache.recipes || []).map((r) => [r.id, r]));
+  return originalCache;
 }
 
 const EDITORIAL_INDEX_FIELDS = [
@@ -170,7 +192,13 @@ async function fetchSpoonacularById(id) {
 
 /** Resolve full recipe by id */
 export async function resolveRecipe(id) {
-  await ensureIndexLoaded();
+  await Promise.all([ensureIndexLoaded(), ensureOriginalLoaded()]);
+
+  const custom = getCustomRecipes().find((r) => r.id === id);
+  if (custom) return finalizeRecipe(enrichRecipeComplexity(custom), null);
+
+  const original = originalById?.get(id);
+  if (original) return finalizeRecipe(enrichRecipeComplexity(original), null);
 
   let recipe = await getRecipe(id);
   const entry = indexById.get(id);
@@ -270,36 +298,64 @@ function filterPoolForStrictMode(pool) {
  */
 export async function getPlanningPool(options = {}) {
   const strict = options.allergenStrict ?? hasStrictFilterActive();
-  await ensureIndexLoaded();
+  await Promise.all([ensureIndexLoaded(), ensureOriginalLoaded()]);
 
   const { getAllRecipes } = await import('./recipe-idb.js');
   const stored = await getAllRecipes();
   const storedById = new Map(stored.map((r) => [r.id, r]));
+  const seenIds = new Set();
+  const pool = [];
 
-  let pool = indexCache.entries.map((entry) => {
+  // 1. User custom recipes (always full offline data)
+  for (const custom of getCustomRecipes()) {
+    if (!custom?.id || seenIds.has(custom.id)) continue;
+    seenIds.add(custom.id);
+    pool.push(finalizeRecipe(enrichRecipeComplexity(custom), null));
+  }
+
+  // 2. Original GourmetOS bilingual chef collection (128+ full offline recipes)
+  for (const orig of originalCache?.recipes || []) {
+    if (!orig?.id || seenIds.has(orig.id)) continue;
+    seenIds.add(orig.id);
+    pool.push(finalizeRecipe(enrichRecipeComplexity(orig), null));
+  }
+
+  // 3. TheMealDB index merged with hydrated IDB bodies
+  for (const entry of indexCache.entries) {
+    if (seenIds.has(entry.id)) continue;
+    seenIds.add(entry.id);
     const full = storedById.get(entry.id);
     if (full?.ingredients?.length) {
-      return finalizeRecipe(
-        enrichRecipeComplexity({
-          ...full,
-          hasFullData: true,
-          onlineOnly: false
-        }),
-        entry
+      pool.push(
+        finalizeRecipe(
+          enrichRecipeComplexity({
+            ...full,
+            hasFullData: true,
+            onlineOnly: false
+          }),
+          entry
+        )
       );
-    }
-    return stubFromIndexEntry(entry);
-  });
-
-  for (const r of stored) {
-    if (!indexById.has(r.id)) {
-      pool.push(enrichRecipeComplexity(r));
+    } else {
+      pool.push(stubFromIndexEntry(entry));
     }
   }
 
+  // 4. Extra IDB recipes (AI-generated `ai-*` & Spoonacular `spoon-*`)
+  for (const r of stored) {
+    if (!r?.id || seenIds.has(r.id)) continue;
+    seenIds.add(r.id);
+    pool.push(enrichRecipeComplexity(r));
+  }
+
   if (strict) {
-    pool = await resolveStubsForStrictPool(pool);
-    pool = filterPoolForStrictMode(pool);
+    // Only hit the network for stubs if local full recipes (original + hydrated IDB + AI) are scarce
+    const localAllowedFull = filterPoolForStrictMode(pool);
+    if (localAllowedFull.length >= 45) {
+      return localAllowedFull;
+    }
+    const resolved = await resolveStubsForStrictPool(pool);
+    return filterPoolForStrictMode(resolved);
   }
 
   return pool;

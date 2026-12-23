@@ -175,13 +175,49 @@ function validateCatalog(catalog) {
   }
 }
 
+function validateOriginal(original, indexIds) {
+  const recipes = original.recipes || [];
+  const ids = new Set();
+  if (recipes.length < 100) {
+    fail(`Original collection should contain at least 100 recipes (found ${recipes.length})`);
+  }
+  for (const r of recipes) {
+    if (!r.id) fail('Original recipe missing id');
+    if (ids.has(r.id)) fail(`Original recipe duplicate id "${r.id}"`);
+    ids.add(r.id);
+    if (indexIds?.has(r.id)) fail(`Original recipe id "${r.id}" collides with recipe-index.json`);
+    if (!r.name_en || !r.name_de) fail(`Original recipe ${r.id} missing bilingual name_en/name_de`);
+    if (!r.description_en || !r.description_de) fail(`Original recipe ${r.id} missing bilingual description`);
+    if (!r.dish_family) fail(`Original recipe ${r.id} missing dish_family`);
+    if (!['hot', 'cold', 'mild'].includes(r.weather_primary)) {
+      fail(`Original recipe ${r.id} invalid weather_primary "${r.weather_primary}"`);
+    }
+    if (!Array.isArray(r.ingredients) || r.ingredients.length < 3) {
+      fail(`Original recipe ${r.id} must have at least 3 ingredients`);
+    }
+    if (!Array.isArray(r.steps) || r.steps.length < 2) {
+      fail(`Original recipe ${r.id} must have at least 2 steps`);
+    }
+    if (r.image && r.image.startsWith('./')) {
+      const imgPath = path.join(ROOT, r.image.replace(/^\.\//, ''));
+      if (!fs.existsSync(imgPath)) fail(`Original recipe ${r.id} missing local image ${r.image}`);
+    }
+    if (!r.nutrition || typeof r.nutrition.kcal !== 'number') {
+      fail(`Original recipe ${r.id} missing nutrition metadata`);
+    }
+  }
+}
+
 const index = loadJson('data/recipe-index.json');
 const bundled = loadJson('data/recipes-bundled.json');
 const catalog = loadJson('data/recipe-catalog.json');
+const original = loadJson('data/recipes-original.json');
 
+const indexIds = new Set((index?.entries || []).map((e) => e.id));
 if (index) validateIndex(index);
 if (bundled) validateBundled(bundled);
 if (catalog) validateCatalog(catalog);
+if (original) validateOriginal(original, indexIds);
 
 console.log(`Validation: ${errors.length} error(s), ${warnings.length} warning(s)`);
 for (const w of warnings.slice(0, 10)) console.warn('WARN:', w);

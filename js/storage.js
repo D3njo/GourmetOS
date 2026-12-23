@@ -18,11 +18,12 @@ const STORAGE_KEYS = {
   weatherCache: 'gourmetos_weather_cache',
   forecastCache: 'gourmetos_forecast_cache',
   homeInventory: 'gourmetos_home_inventory',
-  recentRecipes: 'gourmetos_recent_recipes'
+  recentRecipes: 'gourmetos_recent_recipes',
+  cookedRecipes: 'gourmetos_cooked_recipes'
 };
 
-const RECENT_RECIPE_MAX_ENTRIES = 30;
-const RECENT_RECIPE_MAX_AGE_DAYS = 21;
+const RECENT_RECIPE_MAX_ENTRIES = 45;
+const RECENT_RECIPE_MAX_AGE_DAYS = 28;
 
 function recentDateKey(d = new Date()) {
   const y = d.getFullYear();
@@ -31,9 +32,14 @@ function recentDateKey(d = new Date()) {
   return `${y}-${m}-${day}`;
 }
 
+function parseDateKey(dateKey) {
+  const [y, m, d] = String(dateKey || '').split('-').map(Number);
+  if (!y || !m || !d) return new Date();
+  return new Date(y, m - 1, d);
+}
+
 function daysSinceDateKey(dateKey, ref = new Date()) {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const then = new Date(y, m - 1, d);
+  const then = parseDateKey(dateKey);
   const start = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
   return Math.floor((start - then) / 86400000);
 }
@@ -50,7 +56,12 @@ const DEFAULT_PREFERENCES = {
   spoonacularApiKey: '',
   preferExoticIngredients: false,
   preferHighProtein: false,
-  preferHomeIngredients: false
+  preferHomeIngredients: false,
+  aiProvider: 'local',
+  aiApiKey: '',
+  aiModel: '',
+  aiEndpoint: '',
+  aiAutoMode: 'smart'
 };
 
 const DEFAULT_MEAL_PLAN = {
@@ -95,7 +106,8 @@ export function savePreferences(prefs) {
 }
 
 export function getLocale() {
-  return 'en';
+  const loc = getPreferences().locale;
+  return loc === 'de' ? 'de' : 'en';
 }
 
 export function getUnitSystem() {
@@ -296,7 +308,7 @@ function pruneRecentRecipeEntries(entries, ref = new Date()) {
 }
 
 /** Record recipe IDs served on a calendar day (merged into one entry per day). */
-export function recordPlanRecipeIds(recipeIds, dateStr = recentDateKey()) {
+export function recordPlanRecipeIds(recipeIds, dateStr = recentDateKey(), ref = null) {
   const ids = [...new Set((recipeIds || []).filter(Boolean))];
   if (!ids.length) return;
 
@@ -304,35 +316,113 @@ export function recordPlanRecipeIds(recipeIds, dateStr = recentDateKey()) {
   const existing = all.find((e) => e.date === dateStr);
   const mergedIds = existing ? [...new Set([...(existing.ids || []), ...ids])] : ids;
   const entries = [...all.filter((e) => e.date !== dateStr), { date: dateStr, ids: mergedIds }];
-  setItem(STORAGE_KEYS.recentRecipes, pruneRecentRecipeEntries(entries));
+  const pruneRef = ref ?? parseDateKey(dateStr);
+  setItem(STORAGE_KEYS.recentRecipes, pruneRecentRecipeEntries(entries, pruneRef));
 }
 
-/** Score penalty for recipes served recently (cross-week fatigue). */
+/** Score penalty for recipes served or cooked recently (cross-week fatigue). */
 export function getRecentRecipeScorePenalty(recipeId, ref = new Date()) {
   if (!recipeId) return 0;
 
   let minDays = Infinity;
+  let wasCookedRecently = false;
+
   for (const entry of getRecentRecipeEntries()) {
     if (!entry.ids?.includes(recipeId)) continue;
-    minDays = Math.min(minDays, daysSinceDateKey(entry.date, ref));
+    const diff = daysSinceDateKey(entry.date, ref);
+    if (diff >= -7) minDays = Math.min(minDays, Math.max(0, diff));
+  }
+
+  for (const entry of getCookedRecipeEntries()) {
+    if (entry.recipeId !== recipeId) continue;
+    const diff = daysSinceDateKey(entry.date, ref);
+    if (diff >= -1) {
+      const clamped = Math.max(0, diff);
+      if (clamped <= 14) wasCookedRecently = true;
+      minDays = Math.min(minDays, clamped);
+    }
   }
 
   if (!Number.isFinite(minDays)) return 0;
-  if (minDays <= 7) return -15;
-  if (minDays <= 14) return -8;
+  if (minDays <= 7) return wasCookedRecently ? -20 : -15;
+  if (minDays <= 14) return wasCookedRecently ? -12 : -8;
   if (minDays <= 21) return -4;
   return 0;
 }
 
-/** Recipe IDs served within the last N calendar days (for hard exclusion when picking). */
+/** Recipe IDs served or cooked within the last N calendar days (for hard exclusion when picking). */
 export function getRecentlyServedRecipeIds(withinDays = 7, ref = new Date()) {
   const ids = new Set();
   for (const entry of getRecentRecipeEntries()) {
-    if (daysSinceDateKey(entry.date, ref) <= withinDays) {
+    const diff = daysSinceDateKey(entry.date, ref);
+    if (diff >= -7 && diff <= withinDays) {
       for (const id of entry.ids || []) ids.add(id);
     }
   }
+  for (const entry of getCookedRecipeEntries()) {
+    const diff = daysSinceDateKey(entry.date, ref);
+    if (diff >= -1 && diff <= Math.max(withinDays, 14)) {
+      if (entry.recipeId) ids.add(entry.recipeId);
+    }
+  }
   return ids;
+}
+
+/** Cooked history: [{ recipeId, name, dishFamily, date, cookedAt }] */
+export function getCookedRecipeEntries() {
+  const raw = getItem(STORAGE_KEYS.cookedRecipes, []);
+  return Array.isArray(raw) ? raw : [];
+}
+
+export function recordCookedRecipe(recipe, dateStr = recentDateKey()) {
+  if (!recipe?.id) return getCookedRecipeEntries();
+  const entries = getCookedRecipeEntries().filter(
+    (e) => !(e.recipeId === recipe.id && e.date === dateStr)
+  );
+  entries.unshift({
+    recipeId: recipe.id,
+    name: recipe.name || recipe.id,
+    dishFamily: recipe.dish_family || null,
+    date: dateStr,
+    cookedAt: new Date().toISOString()
+  });
+  const trimmed = entries.slice(0, 60);
+  setItem(STORAGE_KEYS.cookedRecipes, trimmed);
+  recordPlanRecipeIds([recipe.id], dateStr);
+  return trimmed;
+}
+
+export function getRecentlyCookedDishFamilies(withinDays = 3, ref = new Date()) {
+  const families = new Set();
+  for (const entry of getCookedRecipeEntries()) {
+    if (!entry.dishFamily) continue;
+    const diff = daysSinceDateKey(entry.date, ref);
+    if (diff >= 0 && diff <= withinDays) {
+      families.add(entry.dishFamily);
+    }
+  }
+  return families;
+}
+
+export function getAiConfig() {
+  const p = getPreferences();
+  return {
+    provider: p.aiProvider || 'local',
+    apiKey: p.aiApiKey || '',
+    model: p.aiModel || '',
+    endpoint: p.aiEndpoint || '',
+    autoMode: p.aiAutoMode || 'smart'
+  };
+}
+
+export function saveAiConfig(cfg) {
+  const patch = {};
+  if (cfg.provider !== undefined) patch.aiProvider = cfg.provider;
+  if (cfg.apiKey !== undefined) patch.aiApiKey = String(cfg.apiKey || '').trim();
+  if (cfg.model !== undefined) patch.aiModel = String(cfg.model || '').trim();
+  if (cfg.endpoint !== undefined) patch.aiEndpoint = String(cfg.endpoint || '').trim();
+  if (cfg.autoMode !== undefined) patch.aiAutoMode = cfg.autoMode;
+  savePreferences(patch);
 }
 
 export { STORAGE_KEYS, DEFAULT_MEAL_PLAN, DEFAULT_EFFORT_PLAN };

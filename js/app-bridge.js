@@ -4,10 +4,13 @@ export const bridge = {
   applySlotSelection: async () => {},
   renderWeekView: () => {},
   renderTodayView: () => {},
+  renderExploreView: async () => {},
   renderPreferences: async () => {},
   renderShoppingList: () => {},
   openRecipeEditor: async () => {},
+  openNewCustomRecipe: () => {},
+  openAiChefModal: () => {},
   getActiveSlot: () => null,
   resetMenuManual: async () => {},
-  bindAccordions: () => {}
+  showStatusToast: () => {}
 };

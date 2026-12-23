@@ -37,7 +37,7 @@ export function renderOnlineOnlyFallback(container, recipe) {
         : ''
     }
   `;
-  container.querySelectorAll('.btn-open-full-recipe, .open-recipe-link[data-url]').forEach((btn) => {
+  container.querySelectorAll('.open-recipe-link[data-url]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const u = btn.dataset.url;
       if (u) window.open(u, '_blank', 'noopener,noreferrer');

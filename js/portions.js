@@ -47,7 +47,7 @@ export function scaleStepText(text, basePortions, targetPortions, step) {
     result = result.replace(/°C/g, '°F');
   }
 
-  result = result.replace(/\{\{portion\}\}/g, String(Math.max(1, Math.round(3 * factor))));
+  result = result.replace(/\{\{portion\}\}/g, String(Math.max(1, Math.round(targetPortions))));
 
   return result;
 }

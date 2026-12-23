@@ -127,6 +127,22 @@ async function main() {
   const filtered = filterAllowedIngredients(fullCurry.ingredients, { presetTags: ['shellfish'] });
   assert(filtered.length === 1 && filtered[0].name.includes('Rice'), 'filter keeps rice');
 
+  // Category metadata alone must not falsely trigger exclusions (e.g. Seafood category on a pure fish dish != shellfish)
+  const salmonSeafoodCat = {
+    name: 'Herb Roasted Salmon',
+    source: { category: 'Seafood' },
+    ingredients: [{ name: 'salmon fillet' }, { name: 'lemon' }, { name: 'dill' }],
+    exclude_tags: []
+  };
+  assert(
+    !inferRecipeExcludeTags(salmonSeafoodCat).includes('shellfish'),
+    'Seafood category must not falsely tag pure salmon dish as shellfish'
+  );
+  assert(
+    ingredientViolatesExclusions('soy sauce', { presetTags: ['gluten'] }),
+    'soy sauce must trigger gluten exclusion'
+  );
+
   console.log('test-exclusions: all passed');
 }
 

@@ -56,6 +56,20 @@ async function main() {
   assert(isIngredientAtHome('rice'), 'rice match');
   assert(!isIngredientAtHome('salt'), 'salt not in inventory');
 
+  // Guard compound / derivative pantry false positives
+  saveHomeInventory([]);
+  addHomeInventoryItems(['peanut butter', 'coconut milk', 'chicken', 'greek yogurt', 'onion']);
+  assert(!isIngredientAtHome('butter'), 'peanut butter must NOT satisfy butter');
+  assert(!isIngredientAtHome('milk'), 'coconut milk must NOT satisfy milk');
+  assert(!isIngredientAtHome('chicken stock'), 'chicken must NOT satisfy chicken stock');
+  assert(!isIngredientAtHome('spring onion'), 'onion must NOT satisfy spring onion');
+  assert(isIngredientAtHome('chicken breast'), 'chicken should satisfy chicken breast');
+  assert(isIngredientAtHome('yogurt'), 'greek yogurt should satisfy yogurt');
+  assert(isIngredientAtHome('red onion'), 'onion should satisfy red onion');
+
+  saveHomeInventory([]);
+  addHomeInventoryItems(['eggs', 'rice', 'onions']);
+
   const chickenRice = {
     name: 'Chicken fried rice',
     ingredients: [

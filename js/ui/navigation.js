@@ -8,10 +8,28 @@ import {
   markTodayMenuRefreshed,
   markManualMenuReset
 } from '../menu-refresh.js';
+import { t } from '../i18n.js';
 import { bridge } from '../app-bridge.js';
 import { state } from '../app-state.js';
 import { $, $$ } from './dom.js';
 import { syncPortionBarVisibility } from './portion-bar.js';
+
+const VIEW_TITLE_KEYS = {
+  today: 'viewToday',
+  week: 'viewWeek',
+  explore: 'viewExplore',
+  preferences: 'viewPreferences'
+};
+
+export function syncHeaderTitle(view = state.view) {
+  const key = VIEW_TITLE_KEYS[view] || 'appTitle';
+  const titleEl = $('#header-view-title');
+  if (titleEl) {
+    titleEl.dataset.i18n = key;
+    titleEl.textContent = t(key);
+  }
+  document.title = `GourmetOS — ${t(key)}`;
+}
 
 export async function maybeAutoRefreshMenu(trigger) {
   if (shouldRefreshWeekPlan()) {
@@ -56,6 +74,7 @@ export async function navigate(view, opts = {}) {
     btn.toggleAttribute('aria-current', active);
   });
 
+  syncHeaderTitle(view);
   $('.app-main')?.scrollTo({ top: 0, behavior: 'smooth' });
 
   syncPortionBarVisibility();
@@ -66,6 +85,9 @@ export async function navigate(view, opts = {}) {
   }
   if (view === 'week') {
     bridge.renderWeekView();
+  }
+  if (view === 'explore') {
+    await bridge.renderExploreView();
   }
   if (view === 'preferences') await bridge.renderPreferences();
   if (view === 'today' || view === 'week') bridge.renderShoppingList();

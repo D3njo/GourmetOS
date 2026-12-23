@@ -5,11 +5,11 @@ import {
   savePreferences,
   getPortions,
   savePortions,
-  getShoppingScope,
-  saveShoppingScope
+  getShoppingScope
 } from './storage.js';
 import { invalidateRecipeCache, getActiveRecipeFromPlan, syncRecipePool } from './recipes.js';
-import { buildWeeklyPlan, getTodayDay, getTodayDayKey, refreshSlotInPlan } from './plan-engine.js';
+import { buildWeeklyPlan, getTodayDay, getTodayDayKey, refreshSlotInPlan, registerAutoAiPlannerHook } from './plan-engine.js';
+import { createAutoAiPlannerHook } from './ai-recipe-engine.js';
 import { hasStrictFilterActive, isRecipeStub } from './exclusions.js';
 import {
   t,
@@ -22,7 +22,7 @@ import { initWeatherEngine } from './weather.js';
 import { bridge } from './app-bridge.js';
 import { state } from './app-state.js';
 import { $, $$ } from './ui/dom.js';
-import { maybeAutoRefreshMenu, resetMenuManual, navigate } from './ui/navigation.js';
+import { maybeAutoRefreshMenu, resetMenuManual, navigate, syncHeaderTitle } from './ui/navigation.js';
 import { syncPortionBarVisibility } from './ui/portion-bar.js';
 import {
   renderTodayView,
@@ -31,10 +31,13 @@ import {
   bindRecipeMetaActions,
   bindRecipeEditor,
   bindCustomExclusions,
-  openRecipeEditor
+  openRecipeEditor,
+  openNewCustomRecipe
 } from './ui/today-view.js';
 import { bindCookMode } from './ui/cook-mode.js';
-import { renderWeekView } from './ui/week-view.js';
+import { bindAiChefModal, openAiChefModal } from './ui/ai-chef-modal.js';
+import { renderExploreView, bindExploreView } from './ui/explore-view.js';
+import { renderWeekView, bindWeekActions } from './ui/week-view.js';
 import {
   renderPreferences,
   bindPreferences,
@@ -42,7 +45,7 @@ import {
   renderRecipeSourceSettings
 } from './ui/preferences-view.js';
 import { renderShoppingList } from './ui/shopping-view.js';
-import { updateAppStatus, bindConnectivityStatus } from './ui/app-status.js';
+import { updateAppStatus, bindConnectivityStatus, showStatusToast } from './ui/app-status.js';
 
 let refreshPlanInFlight = null;
 let initPhase = true;
@@ -77,15 +80,16 @@ function toggleTheme() {
 }
 
 function initLocaleAndUnits() {
-  savePreferences({ locale: 'en' });
-  setLocale('en');
+  const prefs = getPreferences();
+  const initialLocale = prefs.locale === 'de' ? 'de' : 'en';
+  setLocale(initialLocale);
   setUnitSystem(getStoredUnitSystem());
   state.shoppingScope = getShoppingScope();
 }
 
 function renderStaticUI() {
   applyStaticI18n();
-  document.title = `GourmetOS — ${t('appTitle')}`;
+  syncHeaderTitle(state.view);
 }
 
 export function getActiveSlot() {
@@ -142,6 +146,7 @@ export async function refreshPlan() {
 
       renderTodayView();
       if (state.view === 'week') renderWeekView();
+      if (state.view === 'explore') await renderExploreView();
       renderShoppingList();
     } finally {
       state.appLoading = false;
@@ -293,7 +298,6 @@ function applyServiceWorkerUpdate() {
       setTimeout(reloadNow, 2500);
       return;
     }
-    // Update already activated (e.g. legacy SW called skipWaiting on install).
     reloadNow();
   });
 }
@@ -303,16 +307,20 @@ function wireBridge() {
   bridge.applySlotSelection = applySlotSelection;
   bridge.renderWeekView = renderWeekView;
   bridge.renderTodayView = renderTodayView;
+  bridge.renderExploreView = renderExploreView;
   bridge.renderPreferences = renderPreferences;
   bridge.renderShoppingList = renderShoppingList;
   bridge.openRecipeEditor = openRecipeEditor;
+  bridge.openNewCustomRecipe = openNewCustomRecipe;
+  bridge.openAiChefModal = openAiChefModal;
   bridge.getActiveSlot = getActiveSlot;
   bridge.resetMenuManual = resetMenuManual;
-  bridge.bindAccordions = bindAccordions;
+  bridge.showStatusToast = showStatusToast;
 }
 
 async function init() {
   initPwaDisplayMode();
+  registerAutoAiPlannerHook(createAutoAiPlannerHook());
   wireBridge();
   initLocaleAndUnits();
   initTheme();
@@ -330,6 +338,9 @@ async function init() {
   bindRecipeEditor();
   bindCustomExclusions();
   bindCookMode();
+  bindAiChefModal();
+  bindExploreView();
+  bindWeekActions();
   bindRipples();
 
   $('#theme-toggle')?.addEventListener('click', toggleTheme);
@@ -340,6 +351,7 @@ async function init() {
     updateThemeToggleA11y(document.documentElement.getAttribute('data-theme') === 'dark');
     if (state.view === 'preferences') renderPreferences();
     if (state.view === 'week') renderWeekView();
+    if (state.view === 'explore') renderExploreView();
     renderTodayView();
     renderShoppingList();
     updateAppStatus();
