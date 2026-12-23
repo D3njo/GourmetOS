@@ -36,6 +36,14 @@ async function main() {
   assert(inferDishFamily({ name: 'Shakshuka with Poached Eggs' }) === 'egg_breakfast', 'shakshuka should be egg_breakfast');
   assert(inferDishFamily({ name: 'Pan-Seared Black Cod' }) === 'seafood_pan', 'seared cod should be seafood_pan');
   assert(inferDishFamily({ name: 'Harissa Roasted Chicken Traybake' }) === 'roast_bake', 'roast should be roast_bake');
+  assert(
+    inferDishFamily({ name: 'Steak and Kidney Pie', source: { category: 'Dessert' } }) === 'roast_bake',
+    'savory pie must not be classified as dessert even if source.category is Dessert'
+  );
+  assert(
+    inferDishFamily({ name: 'Yorkshire Pudding' }) === 'roast_bake',
+    'Yorkshire pudding must be roast_bake, not dessert_sweet'
+  );
   assert(WEEKLY_FAMILY_CAPS.soup_stew === 1, 'soup_stew weekly cap must be 1');
 
   // 2. Weekly cap enforcement

@@ -102,7 +102,7 @@
         "name": "BBC Good Food",
         "url": "https://www.themealdb.com/meal/52802",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Seafood"
       },
       "flavor_profile": "British",
       "base_portions": 2,
@@ -156,7 +156,7 @@
         "name": "BBC Good Food",
         "url": "https://www.bbc.co.uk/food/recipes/steakandkidneypie_73308",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Beef"
       },
       "flavor_profile": "British",
       "base_portions": 2,
@@ -5359,7 +5359,7 @@
         "name": "TheMealDB",
         "url": "https://www.bbc.co.uk/food/recipes/beef_and_mustard_pie_58002",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Beef"
       },
       "flavor_profile": "British",
       "base_portions": 2,
@@ -5411,7 +5411,7 @@
         "name": "TheMealDB",
         "url": "https://www.bbc.co.uk/food/recipes/beef_and_oyster_pie_65230",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Beef"
       },
       "flavor_profile": "British",
       "base_portions": 2,
@@ -5557,7 +5557,7 @@
         "name": "TheMealDB",
         "url": "https://www.bbc.co.uk/food/recipes/creamy_chicken_ham_and_03877",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Chicken"
       },
       "flavor_profile": "British",
       "base_portions": 2,
@@ -5656,7 +5656,7 @@
         "name": "TheMealDB",
         "url": "https://www.bbc.co.uk/food/recipes/lambandpotatopie_83913",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Lamb"
       },
       "flavor_profile": "British",
       "base_portions": 2,

@@ -162,6 +162,9 @@ async function triggerGenerate() {
     const effortLevel = $('#ai-chef-effort')?.value || 'medium';
     const targetFamily = $('#ai-chef-family')?.value || null;
     const useHomeInventory = $('#ai-chef-use-pantry')?.checked ?? true;
+    const targetDayKey = $('#ai-chef-target-day')?.value || getTodayDayKey();
+    const targetDay = state.weeklyPlan?.find((d) => d.dayKey === targetDayKey);
+    const weatherTag = targetDay?.weatherTag || state.weatherTag || 'mild';
 
     const avoidFamilies = new Set();
     const avoidCuisines = new Set();
@@ -173,7 +176,7 @@ async function triggerGenerate() {
     }
 
     const result = await generateAiRecipe({
-      weatherTag: state.weatherTag || 'mild',
+      weatherTag,
       mealType,
       effortLevel,
       targetFamily,

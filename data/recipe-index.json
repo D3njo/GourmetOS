@@ -100,7 +100,7 @@
         "name": "BBC Good Food",
         "url": "https://www.themealdb.com/meal/52802",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Seafood"
       },
       "external": true,
       "hasFullData": false,
@@ -158,7 +158,7 @@
         "name": "BBC Good Food",
         "url": "https://www.bbc.co.uk/food/recipes/steakandkidneypie_73308",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Beef"
       },
       "external": true,
       "hasFullData": false,
@@ -5752,7 +5752,7 @@
         "name": "TheMealDB",
         "url": "https://www.bbc.co.uk/food/recipes/beef_and_mustard_pie_58002",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Beef"
       },
       "external": true,
       "hasFullData": false,
@@ -5799,7 +5799,7 @@
         "name": "TheMealDB",
         "url": "https://www.bbc.co.uk/food/recipes/beef_and_oyster_pie_65230",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Beef"
       },
       "external": true,
       "hasFullData": false,
@@ -5930,7 +5930,7 @@
         "name": "TheMealDB",
         "url": "https://www.bbc.co.uk/food/recipes/creamy_chicken_ham_and_03877",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Chicken"
       },
       "external": true,
       "hasFullData": false,
@@ -6019,7 +6019,7 @@
         "name": "TheMealDB",
         "url": "https://www.bbc.co.uk/food/recipes/lambandpotatopie_83913",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Lamb"
       },
       "external": true,
       "hasFullData": false,
@@ -7122,7 +7122,7 @@
         "name": "TheMealDB",
         "url": "https://www.bbc.co.uk/food/recipes/mincedbeefpie_89198",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Beef"
       },
       "external": true,
       "hasFullData": false,
@@ -7476,7 +7476,7 @@
         "name": "BBC Good Food",
         "url": "https://www.bbcgoodfood.com/recipes/spanish-chicken-pie",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Chicken"
       },
       "external": true,
       "hasFullData": false,
@@ -23030,7 +23030,7 @@
         "name": "TheMealDB",
         "url": "https://www.themealdb.com/meal/53000",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Lamb"
       },
       "external": true,
       "hasFullData": false,
@@ -24436,7 +24436,7 @@
         "name": "TheMealDB",
         "url": "https://www.instagram.com/p/BHyuMZ1hZX0",
         "provider": "TheMealDB",
-        "category": "Dessert"
+        "category": "Miscellaneous"
       },
       "external": true,
       "hasFullData": false,

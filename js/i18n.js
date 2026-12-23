@@ -350,6 +350,7 @@ const EN = {
   exploreCookToday: 'Cook today',
   exploreAddedToday: '"{name}" set for today',
   exploreCount: '{n} recipes',
+  exploreShowMore: 'Show {n} more',
   newCustomRecipe: '+ Custom Recipe',
   // Ratings & Cook History
   rateDish: 'Rate this dish',
@@ -712,6 +713,7 @@ const DE = {
   exploreCookToday: 'Heute kochen',
   exploreAddedToday: '„{name}“ für heute eingeplant',
   exploreCount: '{n} Rezepte',
+  exploreShowMore: '{n} weitere anzeigen',
   newCustomRecipe: '+ Eigenes Rezept',
   // Ratings & Cook History
   rateDish: 'Gericht bewerten',

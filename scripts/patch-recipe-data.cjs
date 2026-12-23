@@ -38,16 +38,22 @@ const CATEGORY_FROM_TECHNIQUE = {
 const SOUP_PATTERN =
   /\b(soup|suppe|broth|brühe|chowder|bisque|gazpacho|ramen|pho|minestrone|consomm[eé]|bouillabaisse|laksa|velout[eé]|gumbo|mulligatawny|borscht|harira|tom yum|tom kha|sinigang|soto|miso soup|avgolemono)\b/i;
 
+const SAVORY_PIE_OR_PUDDING =
+  /\b(steak|kidney|fish|chicken|beef|lamb|pork|shepherd'?s|cottage|pot\s+pie|meat\s+pie|mushroom|spinach|leek|cheese|onion|yorkshire\s+pudding|black\s+pudding|white\s+pudding|blood\s+pudding|pease\s+pudding|suet\s+pudding)\b/i;
+
 function inferSourceCategory(entry) {
-  if (entry.source?.category) return entry.source.category;
+  const existing = entry.source?.category;
   const text = `${entry.name || ''} ${entry.name_en || ''} ${entry.technique || ''}`;
+  const lower = text.toLowerCase();
+  if (existing && !(existing === 'Dessert' && SAVORY_PIE_OR_PUDDING.test(lower))) {
+    return existing;
+  }
   if (SOUP_PATTERN.test(text)) return 'Soup';
   if (entry.technique && CATEGORY_FROM_TECHNIQUE[entry.technique]) {
-    return CATEGORY_FROM_TECHNIQUE[entry.technique];
-  }
-  const lower = text.toLowerCase();
-  if (/\b(cake|tart|pie|pudding|brownie|cookie|cheesecake|mousse|tiramisu|crumble|custard|sorbet|pancake)\b/.test(lower)) {
-    return 'Dessert';
+    const fromTech = CATEGORY_FROM_TECHNIQUE[entry.technique];
+    if (!(fromTech === 'Dessert' && SAVORY_PIE_OR_PUDDING.test(lower))) {
+      return fromTech;
+    }
   }
   if (/\b(pasta|spaghetti|linguine|penne|lasagn|tagliatelle|fettuccine|rigatoni|ravioli|gnocchi|macaroni|noodle)\b/.test(lower)) {
     return 'Pasta';
@@ -56,10 +62,16 @@ function inferSourceCategory(entry) {
     return 'Seafood';
   }
   if (/\b(chicken|duck|turkey|poultry)\b/.test(lower)) return 'Chicken';
-  if (/\b(beef|steak|brisket|oxtail|veal)\b/.test(lower)) return 'Beef';
-  if (/\b(lamb|mutton)\b/.test(lower)) return 'Lamb';
+  if (/\b(beef|steak|brisket|oxtail|veal|kidney)\b/.test(lower)) return 'Beef';
+  if (/\b(lamb|mutton|shepherd'?s)\b/.test(lower)) return 'Lamb';
   if (/\b(pork|bacon|ham|chorizo|sausage)\b/.test(lower)) return 'Pork';
   if (/\b(breakfast|omelette|shakshuka|granola|porridge|waffle|benedict)\b/.test(lower)) return 'Breakfast';
+  if (
+    !SAVORY_PIE_OR_PUDDING.test(lower) &&
+    /\b(cake|tart|pie|pudding|brownie|cookie|cheesecake|mousse|tiramisu|crumble|custard|sorbet|pancake)\b/.test(lower)
+  ) {
+    return 'Dessert';
+  }
   return 'Miscellaneous';
 }
 

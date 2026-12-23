@@ -112,6 +112,10 @@ button:focus:not(:focus-visible),
   background: var(--color-surface);
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .app-status[hidden] {
   display: none;
 }

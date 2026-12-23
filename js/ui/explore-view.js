@@ -168,7 +168,7 @@ export async function renderExploreView() {
       })
       .join('') +
     (filtered.length > visible.length
-      ? `<button type="button" id="btn-explore-more" class="slot-expand-btn w-full mt-3">+ ${filtered.length - visible.length} more</button>`
+      ? `<button type="button" id="btn-explore-more" class="slot-expand-btn w-full mt-3">${escapeHtml(tFmt('exploreShowMore', { n: filtered.length - visible.length }))}</button>`
       : '');
 
   listEl.querySelectorAll('[data-fav-id]').forEach((btn) => {

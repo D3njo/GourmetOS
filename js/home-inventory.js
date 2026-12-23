@@ -52,6 +52,24 @@ function tokenizeName(norm) {
     .map(singularizeToken);
 }
 
+const DERIVATIVE_NOUNS = new Set([
+  'stock', 'broth', 'fond', 'bouillon', 'sauce', 'paste', 'oil', 'vinegar',
+  'powder', 'flour', 'milk', 'cream', 'butter', 'cheese', 'water', 'juice',
+  'extract', 'syrup', 'jam', 'jelly', 'bread', 'noodle', 'chip', 'flake',
+  'seed', 'leaf', 'tea', 'wine', 'beer', 'cider', 'soda', 'meal', 'starch'
+]);
+
+const BENIGN_MODIFIERS = new Set([
+  'greek', 'plain', 'natural', 'organic', 'bio', 'fresh', 'frozen', 'dried',
+  'whole', 'skim', 'low', 'fat', 'unsweetened', 'extra', 'virgin', 'salted',
+  'unsalted', 'brown', 'white', 'red', 'yellow', 'green', 'sweet', 'baby',
+  'cherry', 'roma', 'basmati', 'jasmine', 'arborio', 'wild', 'long', 'short',
+  'grain', 'rolled', 'steel', 'cut', 'firm', 'silken', 'smoked', 'raw',
+  'cooked', 'canned', 'tinned', 'ripe', 'large', 'medium', 'small', 'free',
+  'range', 'boneles', 'skinles', 'lean', 'ground', 'minced', 'chopped',
+  'sliced', 'diced', 'grated', 'shredded', 'roasted', 'toasted', 'black'
+]);
+
 function matchesInventoryName(ingredientNorm, names) {
   const ingTokens = tokenizeName(ingredientNorm);
   if (!ingTokens.length) return false;
@@ -62,9 +80,11 @@ function matchesInventoryName(ingredientNorm, names) {
     const invTokens = tokenizeName(inv);
     if (!invTokens.length) continue;
 
-    // All inventory tokens appear as whole tokens in ingredient (e.g. "onions" -> "red onion", "chicken" -> "chicken breast")
+    // All inventory tokens appear as whole tokens in ingredient
+    // (e.g. "onions" -> "red onion", "chicken" -> "chicken breast")
     if (invTokens.every((tok) => ingTokenSet.has(tok))) {
-      // Guard distinct compound greens like "green onion" / "spring onion" when user only has "onion"
+      const extraIngTokens = ingTokens.filter((tok) => !invTokens.includes(tok));
+      // Reject distinct compound greens ("green onion" / "spring onion") when user only has "onion"
       if (
         invTokens.length === 1 &&
         invTokens[0] === 'onion' &&
@@ -72,12 +92,23 @@ function matchesInventoryName(ingredientNorm, names) {
       ) {
         continue;
       }
+      // Reject derivative products (e.g. "chicken" must not satisfy "chicken stock",
+      // "butter" must not satisfy "peanut butter", "milk" must not satisfy "coconut milk")
+      const invHasDerivative = invTokens.some((tok) => DERIVATIVE_NOUNS.has(tok));
+      const extraHasDerivative = extraIngTokens.some((tok) => DERIVATIVE_NOUNS.has(tok));
+      if (extraHasDerivative && !invHasDerivative) continue;
+      if (invHasDerivative && extraIngTokens.some((tok) => !BENIGN_MODIFIERS.has(tok))) continue;
       return true;
     }
 
-    // Or all ingredient tokens appear as whole tokens in inventory (e.g. "yogurt" when user has "greek yogurt")
+    // All ingredient tokens appear in inventory (e.g. recipe asks for "yogurt", user has "greek yogurt")
+    // Only allow when every extra token in inventory is a benign modifier, NOT a different base ingredient
+    // (prevents "peanut butter" satisfying "butter" or "coconut milk" satisfying "milk").
     if (ingTokens.length >= 1 && ingTokens.every((tok) => invTokens.includes(tok))) {
-      return true;
+      const extraInvTokens = invTokens.filter((tok) => !ingTokenSet.has(tok));
+      if (extraInvTokens.every((tok) => BENIGN_MODIFIERS.has(tok))) {
+        return true;
+      }
     }
   }
   return false;

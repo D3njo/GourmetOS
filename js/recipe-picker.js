@@ -47,7 +47,12 @@ export function pickWeightedRecipeId(candidates, opts = {}) {
   if (!filtered.length) return null;
   if (filtered.length === 1) return filtered[0].id;
 
-  const pool = balanceCandidateFamilies(filtered.slice(0, topN * 2), 2).slice(0, topN);
+  const rawPool = balanceCandidateFamilies(filtered.slice(0, topN * 2), 2).slice(0, topN);
+  // Prefer candidates that introduce a fresh dish family when enough diverse options exist
+  const freshPool = rawPool.filter(
+    (c) => !Array.isArray(c._recReasons) || !c._recReasons.includes('repeatDishFamily')
+  );
+  const pool = freshPool.length >= 4 ? freshPool : rawPool;
   if (pool.length === 1) return pool[0].id;
 
   const scores = pool.map((c) => {
@@ -79,10 +84,11 @@ export function pickFromRankedOptions(options, slotIndex = 0, excludeIds = []) {
  * Pick from rankRecipes output: [{ recipe, score, dishFamily, ... }]
  */
 export function pickFromRankedList(ranked, slotIndex = 0, excludeIds = []) {
-  const candidates = ranked.map(({ recipe, score, dishFamily }) => ({
+  const candidates = ranked.map(({ recipe, score, reasons, dishFamily }) => ({
     ...recipe,
     id: recipe.id,
     score,
+    _recReasons: reasons,
     _dishFamily: dishFamily
   }));
   return pickWeightedRecipeId(candidates, { excludeIds, slotIndex, topN: DEFAULT_TOP_N });

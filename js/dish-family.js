@@ -41,7 +41,7 @@ const FAMILY_RULES = [
   ],
   [
     'dessert_sweet',
-    /\b(cake|kuchen|torte|tart|tarte|brownie|cookie|keks|cheesecake|mousse|tiramisu|crumble|custard|sorbet|gelato|ice cream|pudding|panna cotta|meringue|pavlova|macaron|churro|baklava|strudel|fudge|truffle dessert|parfait|clafoutis|galette sweet|flan|profiterole|eclair|cannoli|scone|shortbread|flapjack|banoffee|trifle)\b/i
+    /\b(cake|kuchen|torte|tart|tarte|brownie|cookie|keks|cheesecake|mousse|tiramisu|crumble|custard|sorbet|gelato|ice cream|(?<!yorkshire\s|black\s|white\s|blood\s|kidney\s|suet\s|pease\s|savory\s)pudding|panna cotta|meringue|pavlova|macaron|churro|baklava|strudel|fudge|truffle dessert|parfait|clafoutis|galette sweet|flan|profiterole|eclair|cannoli|scone|shortbread|flapjack|banoffee|trifle)\b/i
   ],
   [
     'egg_breakfast',
@@ -76,12 +76,12 @@ const FAMILY_RULES = [
     /\b(salmon|lachs|cod|kabeljau|sea bass|wolfsbarsch|halibut|trout|forelle|mackerel|tuna steak|swordfish|snapper|barramundi|haddock|hake|monkfish|sardine|scallop|prawn|shrimp|garnele|gambas|mussel|clam|calamari|squid|octopus|fish cake|fish pie|fish and chips|crab cake|lobster|seafood)\b/i
   ],
   [
-    'grill_sear',
-    /\b(steak|ribeye|sirloin|entrec[oô]te|fillet mignon|burger|kofta|kebab|kebap|skewer|spie[ßs]|satay|yakitori|souvlaki|chop|kotelett|schnitzel|piccata|escalope|medallion|seared duck|duck breast|entenbrust|grilled chicken|peri[\s-]?peri|chimichurri|bbq|barbecue|cutlet|pork loin|lamb rack|lammkarree)\b/i
+    'roast_bake',
+    /\b(roast|braten|baked|gebacken|auflauf|casserole|gratin|parmigiana|moussaka|shepherd'?s pie|cottage pie|wellington|pot pie|steak and kidney|yorkshire pudding|quiche|strudel savory|stuffed pepper|stuffed zucchini|gefüllte|sheet[\s-]?pan|traybake|tray bake|ofen|ratatouille|tian|shakshuka bake|meatloaf|hackbraten|baked feta|spanakopita|b[oö]rek|pie)\b/i
   ],
   [
-    'roast_bake',
-    /\b(roast|braten|baked|gebacken|auflauf|casserole|gratin|parmigiana|moussaka|shepherd'?s pie|cottage pie|wellington|pot pie|quiche|strudel savory|stuffed pepper|stuffed zucchini|gefüllte|sheet[\s-]?pan|traybake|tray bake|ofen|ratatouille|tian|shakshuka bake|meatloaf|hackbraten|baked feta|spanakopita|b[oö]rek|pie)\b/i
+    'grill_sear',
+    /\b(steak|ribeye|sirloin|entrec[oô]te|fillet mignon|burger|kofta|kebab|kebap|skewer|spie[ßs]|satay|yakitori|souvlaki|chop|kotelett|schnitzel|piccata|escalope|medallion|seared duck|duck breast|entenbrust|grilled chicken|peri[\s-]?peri|chimichurri|bbq|barbecue|cutlet|pork loin|lamb rack|lammkarree)\b/i
   ]
 ];
 
@@ -98,19 +98,18 @@ export function inferDishFamily(recipe) {
     recipe.name_de,
     recipe.technique,
     recipe.technique_en,
-    recipe.technique_de,
-    recipe.source?.category
+    recipe.technique_de
   ]
     .filter(Boolean)
     .join(' ');
 
   if (cat === 'soup') return 'soup_stew';
-  if (cat === 'dessert') return 'dessert_sweet';
 
   for (const [family, pattern] of FAMILY_RULES) {
     if (pattern.test(text)) return family;
   }
 
+  if (cat === 'dessert') return 'dessert_sweet';
   if (cat === 'pasta') return 'pasta_noodle';
   if (cat === 'seafood') return 'seafood_pan';
   if (cat === 'breakfast') return 'egg_breakfast';

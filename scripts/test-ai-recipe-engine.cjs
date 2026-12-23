@@ -78,6 +78,10 @@ async function main() {
       isRecipeAllowed(r, { presetTags: ['fish', 'shellfish', 'dairy', 'eggs'] }),
       `vegan + gluten_free local recipe must pass isRecipeAllowed: ${r.name}`
     );
+    assert(
+      !(r.ingredients || []).some((ing) => /soy\s*sauce|sojasauce/i.test(ing.name || '')),
+      `gluten_free local recipe must never include soy sauce: ${r.name}`
+    );
   }
 
   // 3. Schema parser & fail-closed rejection of unsafe LLM payload

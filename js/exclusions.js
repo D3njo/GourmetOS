@@ -18,7 +18,7 @@ const PRESET_PATTERNS = {
     /\b(milk|milch|cream|sahne|cheese|käse|kaese|butter|yogurt|joghurt|parmesan|mozzarella|cheddar|feta|ricotta|mascarpone|ghee|buttermilk|sour\s*cream|crème|creme\s*fraiche|whey|casein|lactose|paneer|halloumi|quark|brie|camembert|honey|honig|gelatin|gelatine)\b/i,
   eggs: /\b(eggs?|ei\b|eier|egg\s*white|egg\s*yolk|mayonnaise|mayo|meringue|omelette|omelet|frittata)\b/i,
   gluten:
-    /\b(gluten|wheat|weizen|pasta|noodle|nudeln|bread|brot|flour|mehl|pastry|couscous|bulgur|semolina|spaghetti|penne|udon|ramen|baguette|tortilla|panko|breadcrumbs|brotkrumen)\b/i,
+    /\b(gluten|wheat|weizen|pasta|noodle|nudeln|bread|brot|flour|mehl|pastry|couscous|bulgur|semolina|spaghetti|penne|udon|ramen|baguette|tortilla|panko|breadcrumbs|brotkrumen|soy\s*sauce|sojasauce|shoyu|teriyaki|hoisin|seitan|barley|gerste|rye|roggen|spelt|dinkel|farro|kamut|orzo|gnocchi|macaroni|lasagn[ae]|ravioli|tortellini|fettuccine|tagliatelle|rigatoni|linguine|pappardelle|ciabatta|focaccia|naan|pita|croutons?)\b/i,
   coriander: /\b(coriander|cilantro|koriander)\b/i
 };
 
@@ -74,7 +74,6 @@ export function recipeTextBlob(recipe) {
     recipe.technique,
     recipe.technique_en,
     recipe.technique_de,
-    recipe.source?.category,
     recipe.fineDiningMeta?.inspiration,
     ...ingredients
   ];
