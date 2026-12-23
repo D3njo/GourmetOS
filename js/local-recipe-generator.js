@@ -259,7 +259,7 @@ export function generateLocalChefRecipe(options = {}) {
     const protein = pickRandom(proteinPool) || PROTEINS[5];
     const glutenRestricted = diets.has('gluten_free') || excluded.has('gluten');
     const safeAromatics = glutenRestricted
-      ? cuisine.aromatics.filter((a) => !a.ings.some((ing) => /soy\s*sauce|sojasauce|shoyu|teriyaki|hoisin/i.test(ing[2])))
+      ? cuisine.aromatics.filter((a) => !a.ings.some((ing) => /soy\s*sauce|sojasauce|shoyu|teriyaki|hoisin|gochujang/i.test(ing[2])))
       : cuisine.aromatics;
     const aromatic = pickRandom(safeAromatics.length ? safeAromatics : cuisine.aromatics);
     const veggie = pickRandom(cuisine.veggies);

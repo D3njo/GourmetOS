@@ -56,7 +56,18 @@ const DERIVATIVE_NOUNS = new Set([
   'stock', 'broth', 'fond', 'bouillon', 'sauce', 'paste', 'oil', 'vinegar',
   'powder', 'flour', 'milk', 'cream', 'butter', 'cheese', 'water', 'juice',
   'extract', 'syrup', 'jam', 'jelly', 'bread', 'noodle', 'chip', 'flake',
-  'seed', 'leaf', 'tea', 'wine', 'beer', 'cider', 'soda', 'meal', 'starch'
+  'seed', 'tea', 'wine', 'beer', 'cider', 'soda', 'meal', 'starch'
+]);
+
+const CUT_OR_PART = new Set([
+  'breast', 'thigh', 'fillet', 'filet', 'loin', 'wing', 'drumstick',
+  'tenderloin', 'leg', 'shoulder', 'belly', 'chop', 'rib', 'cutlet',
+  'steak', 'mince'
+]);
+
+const DISTINCT_COMPOUND_MODIFIERS = new Set([
+  'peanut', 'coconut', 'almond', 'oat', 'soy', 'cashew', 'hazelnut',
+  'cocoa', 'cacao', 'shea'
 ]);
 
 const BENIGN_MODIFIERS = new Set([
@@ -97,7 +108,7 @@ function matchesInventoryName(ingredientNorm, names) {
       const invHasDerivative = invTokens.some((tok) => DERIVATIVE_NOUNS.has(tok));
       const extraHasDerivative = extraIngTokens.some((tok) => DERIVATIVE_NOUNS.has(tok));
       if (extraHasDerivative && !invHasDerivative) continue;
-      if (invHasDerivative && extraIngTokens.some((tok) => !BENIGN_MODIFIERS.has(tok))) continue;
+      if (invHasDerivative && extraIngTokens.some((tok) => DISTINCT_COMPOUND_MODIFIERS.has(tok))) continue;
       return true;
     }
 
@@ -106,7 +117,7 @@ function matchesInventoryName(ingredientNorm, names) {
     // (prevents "peanut butter" satisfying "butter" or "coconut milk" satisfying "milk").
     if (ingTokens.length >= 1 && ingTokens.every((tok) => invTokens.includes(tok))) {
       const extraInvTokens = invTokens.filter((tok) => !ingTokenSet.has(tok));
-      if (extraInvTokens.every((tok) => BENIGN_MODIFIERS.has(tok))) {
+      if (extraInvTokens.every((tok) => BENIGN_MODIFIERS.has(tok) || CUT_OR_PART.has(tok))) {
         return true;
       }
     }

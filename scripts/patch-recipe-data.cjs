@@ -39,7 +39,9 @@ const SOUP_PATTERN =
   /\b(soup|suppe|broth|brühe|chowder|bisque|gazpacho|ramen|pho|minestrone|consomm[eé]|bouillabaisse|laksa|velout[eé]|gumbo|mulligatawny|borscht|harira|tom yum|tom kha|sinigang|soto|miso soup|avgolemono)\b/i;
 
 const SAVORY_PIE_OR_PUDDING =
-  /\b(steak|kidney|fish|chicken|beef|lamb|pork|shepherd'?s|cottage|pot\s+pie|meat\s+pie|mushroom|spinach|leek|cheese|onion|yorkshire\s+pudding|black\s+pudding|white\s+pudding|blood\s+pudding|pease\s+pudding|suet\s+pudding)\b/i;
+  /\b(steak|kidney|fish|chicken|beef|lamb|pork|shepherd'?s\s+pie|cottage|pot\s+pie|meat\s+pie|mushroom|spinach|leek|cheese\s+and\s+onion|onion\s+pie|yorkshire\s+pudding|black\s+pudding|white\s+pudding|blood\s+pudding|pease\s+pudding|suet\s+pudding)\b/i;
+
+const PLANT_SHEPHERDS_PIE = /\b(vegetable|veggie|vegan|lentil|bean|mushroom)\b/i;
 
 function inferSourceCategory(entry) {
   const existing = entry.source?.category;
@@ -63,7 +65,9 @@ function inferSourceCategory(entry) {
   }
   if (/\b(chicken|duck|turkey|poultry)\b/.test(lower)) return 'Chicken';
   if (/\b(beef|steak|brisket|oxtail|veal|kidney)\b/.test(lower)) return 'Beef';
-  if (/\b(lamb|mutton|shepherd'?s)\b/.test(lower)) return 'Lamb';
+  if (/\b(lamb|mutton)\b/.test(lower)) return 'Lamb';
+  if (/\bshepherd'?s\b/.test(lower) && !PLANT_SHEPHERDS_PIE.test(lower)) return 'Lamb';
+  if (/\bshepherd'?s\b/.test(lower) && PLANT_SHEPHERDS_PIE.test(lower)) return 'Vegetarian';
   if (/\b(pork|bacon|ham|chorizo|sausage)\b/.test(lower)) return 'Pork';
   if (/\b(breakfast|omelette|shakshuka|granola|porridge|waffle|benedict)\b/.test(lower)) return 'Breakfast';
   if (

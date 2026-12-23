@@ -23030,7 +23030,7 @@
         "name": "TheMealDB",
         "url": "https://www.themealdb.com/meal/53000",
         "provider": "TheMealDB",
-        "category": "Lamb"
+        "category": "Vegetarian"
       },
       "external": true,
       "hasFullData": false,
@@ -24436,7 +24436,7 @@
         "name": "TheMealDB",
         "url": "https://www.instagram.com/p/BHyuMZ1hZX0",
         "provider": "TheMealDB",
-        "category": "Miscellaneous"
+        "category": "Dessert"
       },
       "external": true,
       "hasFullData": false,
