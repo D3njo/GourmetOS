@@ -31,6 +31,8 @@ const CORE_URLS = [
   './js/weather.js',
   './js/recipes.js',
   './js/recipe-meta.js',
+  './js/dish-family.js',
+  './js/nutrition-balance.js',
   './js/editorial-recipe.js',
   './js/recommendation-engine.js',
   './js/recipe-picker.js',
@@ -64,13 +66,28 @@ const CORE_URLS = [
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
   './assets/icons/apple-touch-icon.png',
+  './assets/dishes/soup_stew.svg',
+  './assets/dishes/pasta_noodle.svg',
+  './assets/dishes/salad_bowl.svg',
+  './assets/dishes/stir_fry_wok.svg',
+  './assets/dishes/roast_bake.svg',
+  './assets/dishes/curry_braise.svg',
+  './assets/dishes/grill_sear.svg',
+  './assets/dishes/flatbread_wrap_taco.svg',
+  './assets/dishes/grain_risotto_rice.svg',
+  './assets/dishes/egg_breakfast.svg',
+  './assets/dishes/seafood_pan.svg',
+  './assets/dishes/dessert_sweet.svg',
+  './assets/dishes/ai_chef.svg',
+  './assets/dishes/other.svg',
   ...FONT_URLS
 ];
 
 const DATA_URLS = [
   './data/recipe-catalog.json',
   './data/recipe-index.json',
-  './data/recipes-bundled.json'
+  './data/recipes-bundled.json',
+  './data/recipes-original.json'
 ];
 
 async function cacheUrls(cache, urls) {

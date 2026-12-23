@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="PASTA & NOODLE">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#231d19"/>
+      <stop offset="100%" stop-color="#3b2c1d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#E8B84B" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#E8B84B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <rect width="800" height="500" fill="url(#glow)"/>
+  <rect x="28" y="28" width="744" height="444" rx="20" fill="none" stroke="#E8B84B" stroke-opacity="0.22" stroke-width="1.5"/>
+  <circle cx="400" cy="255" r="118" fill="none" stroke="#E8B84B" stroke-width="2.5" opacity="0.75"/>
+    <path d="M315 245 Q360 190 400 245 T485 245 M320 272 Q365 220 405 272 T480 272 M335 298 Q375 250 415 298 T465 298" fill="none" stroke="#E8B84B" stroke-width="3.5" stroke-linecap="round" opacity="0.85"/>
+  <text x="400" y="422" text-anchor="middle" fill="#E8B84B" font-family="Georgia, serif" font-size="22" letter-spacing="6" opacity="0.88">PASTA & NOODLE</text>
+  <text x="400" y="448" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11" letter-spacing="4" opacity="0.45">GOURMETOS ORIGINAL</text>
+</svg>
