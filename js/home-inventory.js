@@ -37,9 +37,46 @@ function inventoryNameSet(inventory) {
   );
 }
 
+function singularizeToken(token) {
+  if (token.length <= 3) return token;
+  if (token.endsWith('ies') && token.length > 4) return `${token.slice(0, -3)}y`;
+  if (token.endsWith('es') && /(ches|shes|xes|zes|ses|oes)$/.test(token)) return token.slice(0, -2);
+  if (token.endsWith('s') && !token.endsWith('ss')) return token.slice(0, -1);
+  return token;
+}
+
+function tokenizeName(norm) {
+  return norm
+    .split(/[^a-z0-9äöüß]+/i)
+    .filter(Boolean)
+    .map(singularizeToken);
+}
+
 function matchesInventoryName(ingredientNorm, names) {
+  const ingTokens = tokenizeName(ingredientNorm);
+  if (!ingTokens.length) return false;
+  const ingTokenSet = new Set(ingTokens);
+
   for (const inv of names) {
-    if (ingredientNorm === inv || ingredientNorm.includes(inv) || inv.includes(ingredientNorm)) {
+    if (ingredientNorm === inv) return true;
+    const invTokens = tokenizeName(inv);
+    if (!invTokens.length) continue;
+
+    // All inventory tokens appear as whole tokens in ingredient (e.g. "onions" -> "red onion", "chicken" -> "chicken breast")
+    if (invTokens.every((tok) => ingTokenSet.has(tok))) {
+      // Guard distinct compound greens like "green onion" / "spring onion" when user only has "onion"
+      if (
+        invTokens.length === 1 &&
+        invTokens[0] === 'onion' &&
+        (ingTokenSet.has('green') || ingTokenSet.has('spring'))
+      ) {
+        continue;
+      }
+      return true;
+    }
+
+    // Or all ingredient tokens appear as whole tokens in inventory (e.g. "yogurt" when user has "greek yogurt")
+    if (ingTokens.length >= 1 && ingTokens.every((tok) => invTokens.includes(tok))) {
       return true;
     }
   }

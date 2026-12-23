@@ -189,7 +189,7 @@ export function sanitizePlanSelections(selections, options = {}) {
     if (!Array.isArray(ids)) continue;
     out[dayKey] = ids.filter((id) => {
       const recipe = recipesById?.get?.(id) ?? recipesById?.[id];
-      if (!recipe) return !hasStrictFilterActive();
+      if (!recipe) return recipesById ? false : !hasStrictFilterActive();
       return isRecipeAllowed(recipe, {
         presetTags,
         customTerms,

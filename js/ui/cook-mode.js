@@ -87,6 +87,15 @@ export function canStartCookMode(recipe) {
   return Boolean(recipe && !isOnlineOnly(recipe) && (recipe.steps || []).length);
 }
 
+function setShellInert(inert) {
+  const shell = $('.app-shell');
+  const dock = $('.bottom-dock');
+  const bar = $('#portion-bar');
+  if (shell) shell.inert = inert;
+  if (dock) dock.inert = inert;
+  if (bar) bar.inert = inert;
+}
+
 export function openCookMode(recipe) {
   if (!recipe || !state.portions || !canStartCookMode(recipe)) return;
 
@@ -102,10 +111,11 @@ export function openCookMode(recipe) {
     modal.setAttribute('aria-hidden', 'false');
   }
   cookFocusReturn = document.activeElement;
+  setShellInert(true);
   document.body.classList.add('no-scroll');
   document.addEventListener('keydown', onCookKeydown);
   renderCookBody();
-  $('#cook-mode-next')?.focus();
+  $('#cook-mode-close')?.focus();
 }
 
 export function closeCookMode() {
@@ -114,6 +124,7 @@ export function closeCookMode() {
     modal.hidden = true;
     modal.setAttribute('aria-hidden', 'true');
   }
+  setShellInert(false);
   document.body.classList.remove('no-scroll');
   document.removeEventListener('keydown', onCookKeydown);
   if (cookFocusReturn && typeof cookFocusReturn.focus === 'function') {
@@ -131,6 +142,10 @@ export function bindCookMode() {
   });
 
   $('#cook-mode-close')?.addEventListener('click', closeCookMode);
+
+  $('#cook-mode')?.addEventListener('click', (e) => {
+    if (e.target === $('#cook-mode')) closeCookMode();
+  });
 
   $('#cook-mode-prev')?.addEventListener('click', () => {
     if (cookIndex <= -1) return;

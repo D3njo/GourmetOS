@@ -42,7 +42,7 @@ import {
   renderRecipeSourceSettings
 } from './ui/preferences-view.js';
 import { renderShoppingList } from './ui/shopping-view.js';
-import { updateAppStatus, bindConnectivityStatus } from './ui/app-status.js';
+import { updateAppStatus, bindConnectivityStatus, showStatusToast } from './ui/app-status.js';
 
 let refreshPlanInFlight = null;
 let initPhase = true;
@@ -308,7 +308,7 @@ function wireBridge() {
   bridge.openRecipeEditor = openRecipeEditor;
   bridge.getActiveSlot = getActiveSlot;
   bridge.resetMenuManual = resetMenuManual;
-  bridge.bindAccordions = bindAccordions;
+  bridge.showStatusToast = showStatusToast;
 }
 
 async function init() {

@@ -6,6 +6,7 @@ import { getHomeInventory } from './storage.js';
 import { getLocale } from './i18n.js';
 import { isNumericAmount } from './measure-parse.js';
 import { isRecipeAllowed, filterAllowedIngredients } from './exclusions.js';
+import { toDateKey } from './menu-refresh.js';
 
 const CATEGORY_ORDER = ['produce', 'butchery', 'dry_goods', 'spices'];
 
@@ -82,7 +83,7 @@ export function buildShoppingListFromPlan(weeklyPlan, portions, categoryMeta, op
 
   const days =
     scope === 'day'
-      ? weeklyPlan.filter((d) => d.dateStr === (dateStr || new Date().toISOString().slice(0, 10)))
+      ? weeklyPlan.filter((d) => d.dateStr === (dateStr || toDateKey()))
       : weeklyPlan;
 
   for (const day of days) {

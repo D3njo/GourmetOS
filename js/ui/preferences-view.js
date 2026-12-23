@@ -197,13 +197,15 @@ export function bindPreferences() {
   });
 
   $('#btn-reset-menu')?.addEventListener('click', async () => {
+    if (!confirm(t('resetMenuConfirm'))) return;
     const btn = $('#btn-reset-menu');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = t('refreshingRecipes');
+      btn.textContent = t('resettingMenu');
     }
     try {
       await bridge.resetMenuManual();
+      bridge.showStatusToast(t('resetMenuDone'));
     } finally {
       if (btn) {
         btn.disabled = false;

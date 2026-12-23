@@ -11,6 +11,58 @@ const { inferFromEntry } = require('./lib/exclusions-inference.cjs');
 
 const ROOT = path.join(__dirname, '..');
 
+const CATEGORY_FROM_TECHNIQUE = {
+  'Pastry & Bake': 'Dessert',
+  Pastry: 'Dessert',
+  'Roast & Herb': 'Vegetarian',
+  'Vegetarian & Oven': 'Vegetarian',
+  'Vegan & Pan': 'Vegan',
+  'Sear & Butter': 'Beef',
+  'Roast & Braise': 'Beef',
+  'Braise & Roast': 'Lamb',
+  'Roast & Glaze': 'Chicken',
+  'Poultry & Oven': 'Chicken',
+  'Pan-Sear & Deglaze': 'Seafood',
+  'Fish & Seafood': 'Seafood',
+  'Roast & Pan': 'Pork',
+  'Simmer & Finish': 'Soup',
+  'Soup & Stock': 'Soup',
+  'Emulsify & Toss': 'Pasta',
+  'Pasta & Sauce': 'Pasta',
+  'Gentle Pan': 'Breakfast',
+  'Breakfast & Brunch': 'Breakfast',
+  'Starter & Salad': 'Starter',
+  'Side & Oven': 'Side'
+};
+
+const SOUP_PATTERN =
+  /\b(soup|suppe|broth|brühe|chowder|bisque|gazpacho|ramen|pho|minestrone|consomm[eé]|bouillabaisse|laksa|velout[eé]|gumbo|mulligatawny|borscht|harira|tom yum|tom kha|sinigang|soto|miso soup|avgolemono)\b/i;
+
+function inferSourceCategory(entry) {
+  if (entry.source?.category) return entry.source.category;
+  const text = `${entry.name || ''} ${entry.name_en || ''} ${entry.technique || ''}`;
+  if (SOUP_PATTERN.test(text)) return 'Soup';
+  if (entry.technique && CATEGORY_FROM_TECHNIQUE[entry.technique]) {
+    return CATEGORY_FROM_TECHNIQUE[entry.technique];
+  }
+  const lower = text.toLowerCase();
+  if (/\b(cake|tart|pie|pudding|brownie|cookie|cheesecake|mousse|tiramisu|crumble|custard|sorbet|pancake)\b/.test(lower)) {
+    return 'Dessert';
+  }
+  if (/\b(pasta|spaghetti|linguine|penne|lasagn|tagliatelle|fettuccine|rigatoni|ravioli|gnocchi|macaroni|noodle)\b/.test(lower)) {
+    return 'Pasta';
+  }
+  if (/\b(salmon|cod|tuna|prawn|shrimp|fish|haddock|mackerel|sea bass|clam|mussel|squid|paella|seafood)\b/.test(lower)) {
+    return 'Seafood';
+  }
+  if (/\b(chicken|duck|turkey|poultry)\b/.test(lower)) return 'Chicken';
+  if (/\b(beef|steak|brisket|oxtail|veal)\b/.test(lower)) return 'Beef';
+  if (/\b(lamb|mutton)\b/.test(lower)) return 'Lamb';
+  if (/\b(pork|bacon|ham|chorizo|sausage)\b/.test(lower)) return 'Pork';
+  if (/\b(breakfast|omelette|shakshuka|granola|porridge|waffle|benedict)\b/.test(lower)) return 'Breakfast';
+  return 'Miscellaneous';
+}
+
 function entryToBundledStub(entry) {
   return {
     id: entry.id,
@@ -79,7 +131,11 @@ index.entries = (index.entries || []).map((entry) => {
     technique: override.technique_en || entry.technique,
     weather_primary: entry.weather_primary || override.weather_primary || 'mild',
     effort: entry.effort || override.effort || 'medium',
-    cuisine: entry.cuisine || override.cuisine || null
+    cuisine: entry.cuisine || override.cuisine || null,
+    source: {
+      ...(entry.source || {}),
+      category: inferSourceCategory({ ...entry, ...override })
+    }
   };
 
   const context = {

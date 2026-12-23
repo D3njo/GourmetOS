@@ -88,12 +88,31 @@ export function computeEffortLevel(recipe) {
   return 'medium';
 }
 
-/** Enrich recipe with complexity fields */
+/** Enrich recipe with complexity fields (preserves index metadata on stubs) */
 export function enrichRecipeComplexity(recipe) {
-  const totalMinutes = computeTotalMinutes(recipe);
-  const ingredientCount = computeIngredientCount(recipe);
-  const exoticScore = computeExoticScore(recipe);
-  const effort = computeEffortLevel({ ...recipe, totalMinutes, ingredientCount, exoticScore });
+  const hasIngredients = (recipe.ingredients || []).some((i) => i?.name?.trim());
+  const hasSteps = (recipe.steps || []).length > 0;
+
+  const totalMinutes = hasSteps
+    ? computeTotalMinutes(recipe)
+    : recipe.totalMinutes > 0
+      ? recipe.totalMinutes
+      : computeTotalMinutes(recipe);
+
+  const ingredientCount = hasIngredients
+    ? computeIngredientCount(recipe)
+    : recipe.ingredientCount > 0
+      ? recipe.ingredientCount
+      : 0;
+
+  const exoticScore = hasIngredients
+    ? computeExoticScore(recipe)
+    : recipe.exoticScore ?? 0;
+
+  const effort =
+    !hasIngredients && recipe.effort && EFFORT_LEVELS.includes(recipe.effort)
+      ? recipe.effort
+      : computeEffortLevel({ ...recipe, totalMinutes, ingredientCount, exoticScore });
 
   return {
     ...recipe,

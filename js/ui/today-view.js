@@ -242,7 +242,7 @@ export function renderRecipeMeta(recipe) {
   }
 
   if (editBtn) {
-    editBtn.style.display = isFavorite(recipe.id) ? 'inline-flex' : 'none';
+    editBtn.style.display = !isOnlineOnly(recipe) ? 'inline-flex' : 'none';
     editBtn.dataset.recipeId = recipe.id;
   }
 
@@ -291,7 +291,7 @@ export function bindRecipeMetaActions() {
     toggleFavorite(id);
     renderRecipeMeta(state.recipe);
     if (state.view === 'preferences') await renderFavoritesList();
-    await bridge.refreshPlan();
+    if (state.view === 'explore') await bridge.renderExploreView();
   });
 
   $('#btn-edit-recipe')?.addEventListener('click', () => {
@@ -336,6 +336,15 @@ function onEditorKeydown(e) {
   trapEditorFocus(e);
 }
 
+function setBackgroundInert(inert) {
+  const shell = $('.app-shell');
+  const dock = $('.bottom-dock');
+  const bar = $('#portion-bar');
+  if (shell) shell.inert = inert;
+  if (dock) dock.inert = inert;
+  if (bar) bar.inert = inert;
+}
+
 export async function openRecipeEditor(recipeId) {
   const db = await loadRecipes();
   const base = db.recipes.find((r) => r.id === recipeId);
@@ -354,6 +363,7 @@ export async function openRecipeEditor(recipeId) {
   editorFocusReturn = document.activeElement;
   modal.hidden = false;
   modal.setAttribute('aria-hidden', 'false');
+  setBackgroundInert(true);
   document.body.classList.add('no-scroll');
   document.addEventListener('keydown', onEditorKeydown);
   $('#editor-name')?.focus();
@@ -363,6 +373,7 @@ export function closeRecipeEditor() {
   const modal = $('#recipe-editor-modal');
   modal.hidden = true;
   modal.setAttribute('aria-hidden', 'true');
+  setBackgroundInert(false);
   document.body.classList.remove('no-scroll');
   document.removeEventListener('keydown', onEditorKeydown);
   if (editorFocusReturn && typeof editorFocusReturn.focus === 'function') {

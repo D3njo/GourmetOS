@@ -91,8 +91,23 @@ function indexEntryToStub(entry) {
   });
 }
 
+async function fetchMealWithRetry(idMeal, retries = 2) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fetchMealById(idMeal);
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 300 * Math.pow(3, attempt)));
+      }
+    }
+  }
+  throw lastErr;
+}
+
 /** Sync TheMealDB meals from index into IndexedDB */
-async function syncTheMealDb({ index, onProgress, existingIds, target = 637 }) {
+async function syncTheMealDb({ index, onProgress, fullIds, target = 637 }) {
   const catalog = await loadCatalog();
   const discovery = catalog.discovery || {};
   const overrides = {};
@@ -100,7 +115,7 @@ async function syncTheMealDb({ index, onProgress, existingIds, target = 637 }) {
     overrides[m.idMeal] = m;
   }
 
-  const pending = index.entries.filter((e) => e.idMeal && !existingIds.has(e.id));
+  const pending = index.entries.filter((e) => e.idMeal && !fullIds.has(e.id));
   let done = 0;
 
   for (let i = 0; i < pending.length; i += TMD_BATCH) {
@@ -108,10 +123,11 @@ async function syncTheMealDb({ index, onProgress, existingIds, target = 637 }) {
     const recipes = await Promise.all(
       batch.map(async (entry) => {
         try {
-          const meal = await fetchMealById(entry.idMeal);
+          const meal = await fetchMealWithRetry(entry.idMeal);
           const meta = overrides[entry.idMeal] || buildMetaFromMeal(meal, discovery);
           if (entry.tier === 'premium') meta.tier = 'premium';
           const recipe = mapMealToRecipe(meal, { ...meta, slug: entry.id });
+          fullIds.add(entry.id);
           return {
             ...recipe,
             tier: entry.tier,
@@ -132,7 +148,7 @@ async function syncTheMealDb({ index, onProgress, existingIds, target = 637 }) {
       phase: 'themealdb',
       done,
       total: pending.length,
-      poolCount: existingIds.size + done,
+      poolCount: fullIds.size,
       target,
       indexCount: index.count
     });
@@ -150,21 +166,22 @@ async function syncSpoonacular({ onProgress, existingIds, startOffset = 0 }) {
   const queries = ['', 'gourmet', 'fine dining', 'French', 'Italian'];
 
   for (const query of queries) {
-    while (offset <= SPOON_MAX_OFFSET && existingIds.size + added < TARGET_POOL) {
+    while (offset <= SPOON_MAX_OFFSET && existingIds.size < TARGET_POOL) {
       const page = await spoonacularFetchPage(offset, query);
       if (page.quotaExceeded) break;
 
       const fresh = page.results.filter((r) => !existingIds.has(r.id));
       if (fresh.length) {
-        const enriched = fresh.map((r) => ({
-          ...r,
-          tier: r.rating >= 4 ? 'premium' : 'standard',
-          qualityScore: (r.rating || 0) / 2,
-          ingredients: [],
-          steps: [],
-          hasFullData: false,
-          onlineOnly: true
-        }));
+        const enriched = fresh.map((r) => {
+          const hasFull = Boolean(r.ingredients?.length && r.steps?.length);
+          return {
+            ...r,
+            tier: r.rating >= 4 ? 'premium' : 'standard',
+            qualityScore: (r.rating || 0) / 2,
+            hasFullData: hasFull,
+            onlineOnly: !hasFull
+          };
+        });
         await putRecipes(enriched);
         for (const r of enriched) {
           existingIds.add(r.id);
@@ -205,18 +222,24 @@ export async function syncRecipePool({ force = false, onProgress } = {}) {
   }
 
   const existing = await getAllRecipes();
+  const fullIds = new Set(
+    existing
+      .filter((r) => r.hasFullData === true && r.ingredients?.length > 0)
+      .map((r) => r.id)
+  );
   const existingIds = new Set(existing.map((r) => r.id));
 
-  if (!meta.tmdComplete) {
+  const indexNeedsHydration = index.entries.some((e) => e.idMeal && !fullIds.has(e.id));
+  if (!meta.tmdComplete || indexNeedsHydration) {
     const target = getEffectiveTarget(index.count);
     onProgress?.({
       phase: 'start',
       message: 'TheMealDB sync…',
-      poolCount: existingIds.size,
+      poolCount: fullIds.size,
       target,
       indexCount: index.count
     });
-    await syncTheMealDb({ index, onProgress, existingIds, target });
+    await syncTheMealDb({ index, onProgress, fullIds, target });
     meta.tmdComplete = true;
     await setSyncMeta('pool_sync', meta);
   }

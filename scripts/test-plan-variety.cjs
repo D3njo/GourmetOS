@@ -133,10 +133,12 @@ async function main() {
   const ctx = { weatherTag: 'mild', mealType: 'dinner', effortLevel: 'medium' };
   const before = scoreFresh(recipe, ctx).score;
   assert(penaltyFresh('thai-green-curry') === 0, 'fresh recipe should have no recent penalty');
-  recordFresh(['thai-green-curry'], '2026-06-12');
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  recordFresh(['thai-green-curry'], todayStr);
   const after = scoreFresh(recipe, ctx).score;
   assert(after < before, 'recently served recipe should score lower after recordPlanRecipeIds');
-  assert(penaltyFresh('thai-green-curry', new Date('2026-06-12')) === -15, 'same-day penalty is -15');
+  assert(penaltyFresh('thai-green-curry', today) === -15, 'same-day penalty is -15');
 
   console.log('test-plan-variety: all passed');
 }
