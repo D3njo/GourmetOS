@@ -1,25 +1,44 @@
-/** Central meal plan engine — selections, alternatives, weekly plan assembly */
+/** Central meal plan engine — selections, variety caps, active nutrition balance, alternatives, weekly plan assembly */
 
 import {
   getMealPlan,
   getPlanSelectionsForMode,
   savePlanSelectionsForMode,
   getActivePlanModeKey,
-  getDayEffort
+  getDayEffort,
+  recordPlanRecipeIds,
+  getRecentlyServedRecipeIds
 } from './storage.js';
-import { loadRecipes, getRecipeOptions, getRecipeById, prepareRecipe, findAllowedRecipe } from './recipes.js';
-import { resolveRecipe } from './recipe-loader.js';
-import { getRecipeWeatherPrimary, DAY_KEYS } from './weather-buckets.js';
-import { resolveRecipesForSlots } from './recipe-loader.js';
+import {
+  loadRecipes,
+  getRecipeOptions,
+  getRecipeById,
+  prepareRecipe,
+  findAllowedRecipe,
+  matchesWeatherBucket
+} from './recipes.js';
+import { resolveRecipe, resolveRecipesForSlots } from './recipe-loader.js';
+import { DAY_KEYS } from './weather-buckets.js';
 import { getWeatherTagForDate, getCurrentWeekDates, getManualWeatherMode } from './weather.js';
 import { getDayLabels, t } from './i18n.js';
 import { toDateKey } from './menu-refresh.js';
-import { createWeekDiversity, trackWeekRecipe } from './week-composition.js';
+import {
+  createWeekDiversity,
+  trackWeekRecipe,
+  commitDayDiversity,
+  violatesWeeklyCaps
+} from './week-composition.js';
 import { isRecipeAllowed, sanitizePlanSelections } from './exclusions.js';
-import { recordPlanRecipeIds, getRecentlyServedRecipeIds } from './storage.js';
 import { pickFromRankedOptions, pickDiverseAlternatives } from './recipe-picker.js';
 
 const MEAL_TYPE_ROTATION = ['breakfast', 'lunch', 'dinner', 'snack', 'brunch'];
+
+/** Optional async hook registered by ai-recipe-engine for automatic weekly AI variety. */
+let autoAiHook = null;
+
+export function registerAutoAiPlannerHook(fn) {
+  autoAiHook = typeof fn === 'function' ? fn : null;
+}
 
 export function getMealTypeForSlot(slotIndex, mealCount, dayKey) {
   if (dayKey === 'sunday' && mealCount === 1) return 'brunch';
@@ -41,8 +60,8 @@ export function mealTypeLabel(mealType) {
 
 function pickRecipeIdFromOptions(options, slotIndex, excludeIds = []) {
   if (!options.length) return null;
-  const exclude = Array.isArray(excludeIds) ? excludeIds : [...excludeIds];
-  const filtered = options.filter((r) => !exclude.includes(r.id));
+  const exclude = excludeIds instanceof Set ? excludeIds : new Set(excludeIds);
+  const filtered = options.filter((r) => !exclude.has(r.id));
   if (!filtered.length) return null;
   return (
     pickFromRankedOptions(filtered, slotIndex, exclude) ??
@@ -65,65 +84,71 @@ function resolveDaySelections(
   storedIds,
   diversity
 ) {
-  const ids = [...(storedIds || [])]
-    .slice(0, mealCount)
-    .filter((id) => {
-      const recipe = allRecipes.find((r) => r.id === id);
-      return (
-        recipe &&
-        getRecipeWeatherPrimary(recipe) === weatherTag &&
-        isRecipeAllowed(recipe, { presetTags: excludedTags })
-      );
-    });
-  for (const id of ids) {
-    trackRecipeDiversity(allRecipes.find((r) => r.id === id), diversity);
+  const ids = [];
+  const dayRecipes = [];
+
+  for (const id of (storedIds || []).slice(0, mealCount)) {
+    const recipe = allRecipes.find((r) => r.id === id);
+    if (!recipe) continue;
+    if (!matchesWeatherBucket(recipe, weatherTag, { softBlend: true })) continue;
+    if (!isRecipeAllowed(recipe, { presetTags: excludedTags })) continue;
+    // Reject duplicates or stored plans that violate weekly dish-family caps (e.g. multiple soups)
+    if (diversity?.usedIds?.has(recipe.id)) continue;
+    if (violatesWeeklyCaps(recipe, diversity)) continue;
+    ids.push(id);
+    dayRecipes.push(recipe);
+    trackRecipeDiversity(recipe, diversity);
   }
+
+  const recentIds = getRecentlyServedRecipeIds(10);
 
   while (ids.length < mealCount) {
     const slotIndex = ids.length;
     const mealType = getMealTypeForSlot(slotIndex, mealCount, dayKey);
-    const recentIds = getRecentlyServedRecipeIds(7);
+    const excludeSet = new Set([...recentIds, ...ids, ...(diversity?.usedIds || [])]);
+
     const options = getRecipeOptions(allRecipes, {
       weatherTag,
       mealType,
       effortLevel,
       excludedTags,
-      limit: 24,
-      excludeRecipeIds: recentIds,
+      limit: 28,
+      excludeRecipeIds: excludeSet,
       dayIndex: DAY_KEYS.indexOf(dayKey),
-      usedIds: diversity?.usedIds,
-      usedCuisines: diversity?.usedCuisines,
-      usedProteins: diversity?.usedProteins,
-      usedTastes: diversity?.usedTastes,
-      usedTechniques: diversity?.usedTechniques
-    });
-    const pick = pickRecipeIdFromOptions(
-      options.filter((r) => !ids.includes(r.id)),
-      slotIndex,
-      ids
-    );
-    const fallback = findAllowedRecipe(allRecipes, {
-      weatherTag,
-      mealType,
-      effortLevel,
-      excludedTags,
-      excludeRecipeIds: recentIds,
-      dayIndex: DAY_KEYS.indexOf(dayKey),
-      usedIds: diversity?.usedIds,
-      usedCuisines: diversity?.usedCuisines,
-      usedProteins: diversity?.usedProteins,
-      usedTastes: diversity?.usedTastes,
-      usedTechniques: diversity?.usedTechniques
-    });
-    const recipeId = pick || options[0]?.id || fallback?.id;
-    if (!recipeId) break;
-    ids.push(recipeId);
-    trackRecipeDiversity(
-      allRecipes.find((r) => r.id === recipeId) || options[0],
       diversity
-    );
+    });
+
+    const nonUsedOptions = options.filter((r) => !ids.includes(r.id) && !diversity?.usedIds?.has(r.id));
+    const pick = pickRecipeIdFromOptions(nonUsedOptions, slotIndex, excludeSet);
+
+    let recipeId = pick;
+    if (!recipeId) {
+      const uncappedPick = pickRecipeIdFromOptions(nonUsedOptions, slotIndex, ids);
+      recipeId = uncappedPick;
+    }
+    if (!recipeId) {
+      const fallback = findAllowedRecipe(allRecipes, {
+        weatherTag,
+        mealType,
+        effortLevel,
+        excludedTags,
+        excludeRecipeIds: excludeSet,
+        dayIndex: DAY_KEYS.indexOf(dayKey),
+        diversity
+      });
+      recipeId = fallback?.id || options.find((r) => !ids.includes(r.id))?.id || null;
+    }
+    if (!recipeId) break;
+
+    ids.push(recipeId);
+    const pickedRecipe = allRecipes.find((r) => r.id === recipeId) || options.find((r) => r.id === recipeId);
+    if (pickedRecipe) {
+      dayRecipes.push(pickedRecipe);
+      trackRecipeDiversity(pickedRecipe, diversity);
+    }
   }
 
+  commitDayDiversity(diversity, dayRecipes);
   return ids;
 }
 
@@ -143,16 +168,14 @@ function enforceAllergenSafetyOnSlot(slot, day, dayIndex, allRecipes, excludedTa
       effortLevel: day.effortLevel,
       excludedTags,
       dayIndex,
-      usedIds: diversity?.usedIds,
-      usedCuisines: diversity?.usedCuisines,
-      usedProteins: diversity?.usedProteins,
-      usedTastes: diversity?.usedTastes,
-      usedTechniques: diversity?.usedTechniques
+      diversity
     });
 
   let selected = slot.selected;
+  let replaced = false;
   if (selected && !isRecipeAllowed(selected, allowOpts)) {
     selected = pickReplacement();
+    replaced = true;
   }
 
   let alternatives = (slot.alternatives || [])
@@ -167,9 +190,10 @@ function enforceAllergenSafetyOnSlot(slot, day, dayIndex, allRecipes, excludedTa
     }
   } else {
     selected = alternatives[0] ?? null;
+    replaced = true;
   }
 
-  if (selected) {
+  if (replaced && selected) {
     trackRecipeDiversity(selected, diversity);
   }
 
@@ -189,14 +213,17 @@ export function getTodayDayKey() {
   return match?.dayKey ?? weekDates[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1]?.dayKey;
 }
 
-export async function buildWeeklyPlan(forecast, excludedTags = []) {
+export async function buildWeeklyPlan(forecast, excludedTags = [], options = {}) {
   const db = await loadRecipes();
   const plan = getMealPlan();
   const modeKey = getActivePlanModeKey();
   const manualOverride = getManualWeatherMode();
   const recipeById = new Map(db.recipes.map((r) => [r.id, r]));
   const rawSelections = getPlanSelectionsForMode(modeKey);
-  const selections = sanitizePlanSelections(rawSelections, { presetTags: excludedTags, recipesById: recipeById });
+  const selections = sanitizePlanSelections(rawSelections, {
+    presetTags: excludedTags,
+    recipesById: recipeById
+  });
   const weekDates = getCurrentWeekDates();
   const dayLabels = getDayLabels();
   const updatedSelections = { ...selections };
@@ -230,13 +257,9 @@ export async function buildWeeklyPlan(forecast, excludedTags = []) {
         effortLevel,
         excludedTags,
         limit: 24,
-        excludeRecipeIds: getRecentlyServedRecipeIds(7),
+        excludeRecipeIds: getRecentlyServedRecipeIds(10),
         dayIndex: index + slotIndex,
-        usedIds: diversity.usedIds,
-        usedCuisines: diversity.usedCuisines,
-        usedProteins: diversity.usedProteins,
-        usedTastes: diversity.usedTastes,
-        usedTechniques: diversity.usedTechniques
+        diversity
       }).filter((a) => isRecipeAllowed(a, allowOpts));
 
       let selected = getRecipeById(db.recipes, recipeId);
@@ -250,19 +273,20 @@ export async function buildWeeklyPlan(forecast, excludedTags = []) {
             mealType,
             effortLevel,
             excludedTags,
-            excludeRecipeIds: getRecentlyServedRecipeIds(7),
+            excludeRecipeIds: getRecentlyServedRecipeIds(10),
             dayIndex: index + slotIndex,
-            usedIds: diversity.usedIds,
-            usedCuisines: diversity.usedCuisines,
-            usedProteins: diversity.usedProteins,
-            usedTastes: diversity.usedTastes,
-            usedTechniques: diversity.usedTechniques
+            diversity
           });
       }
 
       if (selected?.id && isRecipeAllowed(selected, allowOpts)) {
+        const selectedMeta = alternatives.find((a) => a.id === selected.id);
+        if (selectedMeta?._recReasons && !selected._recReasons) {
+          selected = { ...selected, _recReasons: selectedMeta._recReasons, _recScore: selectedMeta._recScore };
+        }
         const diverse = pickDiverseAlternatives(alternatives, {
           selectedId: selected.id,
+          selectedRecipe: selected,
           count: 2
         }).filter((a) => isRecipeAllowed(a, allowOpts));
         alternatives = [selected, ...diverse].slice(0, 3);
@@ -293,14 +317,30 @@ export async function buildWeeklyPlan(forecast, excludedTags = []) {
     };
   });
 
-  const allIds = days.flatMap((d) => d.slots.flatMap((s) => [s.recipeId, ...s.alternatives.map((a) => a.id)]));
+  // Optional automatic AI variety enrichment (e.g. inject 1-2 fresh AI creations on fresh/repetitive weeks)
+  if (autoAiHook && !options.skipAutoAi) {
+    try {
+      await autoAiHook({ days, diversity, excludedTags, updatedSelections });
+    } catch (err) {
+      console.warn('[AI Planner] auto-generation skipped:', err?.message || err);
+    }
+  }
+
+  const allIds = days.flatMap((d) =>
+    d.slots.flatMap((s) => [s.recipeId, ...s.alternatives.map((a) => a.id)])
+  );
   const resolvedMap = await resolveRecipesForSlots(allIds);
 
   const safeDays = days.map((day, index) => {
     const slots = day.slots.map((slot) => {
+      const resolvedSelected = resolvedMap.get(slot.recipeId) || slot.selected;
+      const mergedSelected =
+        resolvedSelected && slot.selected?._recReasons
+          ? { ...resolvedSelected, _recReasons: slot.selected._recReasons, _recScore: slot.selected._recScore }
+          : resolvedSelected;
       const resolved = {
         ...slot,
-        selected: resolvedMap.get(slot.recipeId) || slot.selected,
+        selected: mergedSelected,
         alternatives: slot.alternatives.map((a) => resolvedMap.get(a.id) || a)
       };
       return enforceAllergenSafetyOnSlot(resolved, day, index, db.recipes, excludedTags, diversity);
