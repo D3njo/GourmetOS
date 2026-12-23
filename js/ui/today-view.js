@@ -11,7 +11,7 @@ import { invalidateRecipeCache, loadRecipes } from '../recipes.js';
 import { isOnlineOnly, recipeImageUrl } from '../recipe-loader.js';
 import { scaleIngredients, scaleSteps, formatAmount } from '../portions.js';
 import { formatIngredientDisplayName } from '../ingredient-normalize.js';
-import { filterAllowedIngredients, inferExcludeTags } from '../exclusions.js';
+import { filterAllowedIngredients, inferRecipeExcludeTags } from '../exclusions.js';
 import {
   setManualWeather,
   clearManualWeather,
@@ -452,7 +452,7 @@ export async function openRecipeEditor(recipeId) {
 
   if (isCustom) {
     $('#editor-cuisine').value = recipe.cuisine || 'Home';
-    $('#editor-meal-type').value = recipe.meal_types?.[0] || 'dinner';
+    $('#editor-meal-type').value = recipe.meal_type?.[0] || 'dinner';
     $('#editor-effort').value = recipe.effort || 'medium';
     $('#editor-weather').value = recipe.weather_primary || 'mild';
   }
@@ -523,7 +523,7 @@ export function bindRecipeEditor() {
         cuisine,
         technique: 'Home Cooked',
         flavor_profile: 'Balanced · Homemade',
-        meal_types: [mealType],
+        meal_type: [mealType],
         effort,
         weather_primary: weather,
         weather_tags: [weather, 'mild'],
@@ -534,7 +534,7 @@ export function bindRecipeEditor() {
       const family = inferDishFamily(draft);
       draft.dish_family = family;
       draft.image = `./assets/dishes/${family}.svg`;
-      draft.exclude_tags = inferExcludeTags(draft);
+      draft.exclude_tags = inferRecipeExcludeTags(draft);
 
       saveCustomRecipe(draft);
       closeRecipeEditor();

@@ -61,7 +61,7 @@ const FAMILY_RULES = [
   ],
   [
     'flatbread_wrap_taco',
-    /\b(taco|burrito|quesadilla|enchilada|fajita|tostada|wrap|flatbread|fladenbrot|pizza|focaccia|calzone|khachapuri|lahmacun|pide|pita|gyros|shawarma|falafel wrap|banh mi|bánh mì|panini|sandwich|tartine|bruschetta|arepa|empanada|galette|flammkuchen|naan wrap|queso|chimichanga|souvlaki pita)\b/i
+    /\b(tacos?|burritos?|quesadillas?|enchiladas?|fajitas?|tostadas?|wraps?|flatbreads?|fladenbrot|pizza|focaccia|calzone|khachapuri|lahmacun|pide|pitas?|gyros|shawarma|falafel wrap|banh mi|bánh mì|panini|sandwich(?:es)?|tartines?|bruschetta|arepas?|empanadas?|galettes?|flammkuchen|naan wrap|queso|chimichangas?|souvlaki pita)\b/i
   ],
   [
     'salad_bowl',

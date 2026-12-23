@@ -19,25 +19,26 @@ import {
 } from './editorial-recipe.js';
 
 export function scoreRecipe(recipe, context = {}) {
+  const wd = context.weekDiversity || null;
   const {
     weatherTag = 'mild',
     mealType = null,
     effortLevel = null,
     dayIndex = 0,
     listIndex = 0,
-    usedIds = null,
-    usedCuisines = null,
-    cuisineCounts = null,
-    usedProteins = null,
-    proteinCounts = null,
-    usedTastes = null,
-    usedTechniques = null,
-    usedDishFamilies = null,
-    dishFamilyCounts = null,
-    lastDayDishFamilies = null,
-    lastDayProteins = null,
-    recentCookedFamilies = null,
-    weekNutrition = null
+    usedIds = wd?.usedIds ?? null,
+    usedCuisines = wd?.usedCuisines ?? null,
+    cuisineCounts = wd?.cuisineCounts ?? null,
+    usedProteins = wd?.usedProteins ?? null,
+    proteinCounts = wd?.proteinCounts ?? null,
+    usedTastes = wd?.usedTastes ?? null,
+    usedTechniques = wd?.usedTechniques ?? null,
+    usedDishFamilies = wd?.usedDishFamilies ?? null,
+    dishFamilyCounts = wd?.dishFamilyCounts ?? null,
+    lastDayDishFamilies = wd?.lastDayDishFamilies ?? null,
+    lastDayProteins = wd?.lastDayProteins ?? null,
+    recentCookedFamilies = wd?.recentCookedFamilies ?? null,
+    weekNutrition = wd?.nutrition ?? null
   } = context;
 
   const prefs = getPreferences();
@@ -160,13 +161,13 @@ export function scoreRecipe(recipe, context = {}) {
   const familyCap = getWeeklyFamilyCap(family);
 
   if (familyCount === 0 && usedDishFamilies?.size > 0 && family !== 'other') {
-    score += 2.2;
+    score += 3.5;
     reasons.push('freshDishFamily');
   } else if (familyCount >= familyCap) {
-    score -= family === 'soup_stew' ? 24 : 16;
+    score -= family === 'soup_stew' ? 24 : 18;
     reasons.push('repeatDishFamily');
   } else if (familyCount > 0) {
-    score -= family === 'soup_stew' ? 14 : 6 * familyCount;
+    score -= family === 'soup_stew' ? 16 : 8 * familyCount;
     reasons.push('repeatDishFamily');
   }
 

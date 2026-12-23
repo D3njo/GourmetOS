@@ -1,6 +1,14 @@
 # GourmetOS
 
-Weather-adaptive haute cuisine meal planner — Progressive Web App for GitHub Pages. **English-only** UI and recipe metadata.
+Weather-adaptive haute cuisine meal planner — Progressive Web App for GitHub Pages with **bilingual English / German (EN/DE)** UI, **128+ original offline recipes**, an **anti-repetition variety & nutrition-balance engine**, and an **AI Chef** (BYOK LLM + zero-key local generator).
+
+## Highlights
+
+- **Anti-Repetition Variety & Nutrition Engine**: Canonical dish-family taxonomy (`js/dish-family.js`), weekly caps (max 1 soup/stew per week, max 2 pasta, max 2 per cuisine/protein), soft weather blending, consecutive-day cooldowns, 14-day cooked-dish repeat protection, and active weekly macro/plant/seafood nutrition balancing (`js/nutrition-balance.js`).
+- **128 Original Bilingual Offline Recipes**: Full ingredients, step-by-step preparation, nutrition metadata, editorial rationale, and local SVG dish artwork in `data/recipes-original.json` + `assets/dishes/`, alongside TheMealDB sync and optional Spoonacular expansion.
+- **AI Chef Studio & Auto-AI Weekly Variety**: Bring your own API key (OpenAI, Google Gemini, OpenRouter, or custom OpenAI-compatible/Ollama endpoint, stored only in `localStorage`) with automatic fail-closed allergen/diet guardrails and a zero-key offline procedural culinary generator fallback (`js/ai-recipe-engine.js`, `js/local-recipe-generator.js`).
+- **Explore Tab, Custom Recipes, Ratings & Cook History**: Search and filter the entire library, create/delete custom recipes, rate dishes 1–5 stars, log cooked meals, and jump straight into Today's plan.
+- **Cook Mode with Interactive Timers**: Step-by-step mise en place, per-step countdown timers with completion chime, and post-cook rating + history logging.
 
 ## Structure
 
@@ -10,72 +18,51 @@ GourmetOS/
 ├── manifest.json
 ├── sw.js                         # Service worker (see js/config.js → SW_CACHE_VERSION)
 ├── css/app.css
+├── assets/dishes/                # Offline editorial SVG dish artwork
 ├── js/
 │   ├── app.js                    # Thin orchestrator
-│   ├── app-state.js              # Shared state
-│   ├── app-bridge.js             # Cross-module callbacks
-│   ├── measure-parse.js          # Ingredient amounts (fractions, pinch, etc.)
+│   ├── dish-family.js            # 13 dish families + weekly caps
+│   ├── nutrition-balance.js      # Macro/plant/seafood estimator + week balance boost
+│   ├── ai-recipe-engine.js       # BYOK LLM + auto-AI weekly hook + fail-closed parser
+│   ├── local-recipe-generator.js # Zero-key bilingual procedural culinary engine
+│   ├── recommendation-engine.js  # Multi-axis variety, nutrition, pantry & rating scoring
+│   ├── plan-engine.js            # 7-day builder with anti-repetition & auto-AI fill
 │   ├── exclusions.js             # Allergen exclusions + plan sanitize
-│   ├── diet-preferences.js       # Vegetarian, vegan, low carb, …
-│   ├── ui/                       # View modules
-│   ├── recipes.js                # Planning pool + scoring
-│   ├── recipe-idb.js             # IndexedDB recipe bodies
-│   ├── recipe-loader.js          # Lazy resolve, image reconcile, online stubs
-│   ├── pool-sync.js              # TheMealDB sync (+ optional Spoonacular)
+│   ├── diet-preferences.js       # Vegetarian, vegan, low carb, high protein, …
+│   ├── i18n.js                   # Full EN / DE localization
+│   ├── ui/                       # Today, Week, Explore, Preferences, AI Chef, Cook Mode
 │   └── …
 ├── scripts/
-│   ├── build-recipe-index.js     # Crawl TheMealDB → index + bundled
-│   ├── validate-data.js          # Data file checks
-│   ├── test-measures.js          # Amount parsing / NaN guards
-│   ├── test-exclusions.js        # Allergen filter + plan sanitize
-│   ├── test-diet-preferences.js  # Diet-style filters
-│   └── curate-premium-catalog.js # Premium catalog curation
+│   ├── build-original-recipes.cjs
+│   ├── validate-data.cjs
+│   ├── test-plan-variety.cjs
+│   ├── test-dish-family-and-nutrition.cjs
+│   ├── test-ai-recipe-engine.cjs
+│   ├── test-i18n.cjs
+│   └── release-smoke.cjs
 └── data/
+    ├── recipes-original.json     # 128 GPLv3-authored full bilingual offline recipes
     ├── recipe-catalog.json       # Curated premium seeds
-    ├── recipe-index.json         # Metadata index
-    └── recipes-bundled.json      # Offline metadata stubs (no full instructions)
+    ├── recipe-index.json         # External metadata index
+    └── recipes-bundled.json      # Offline metadata stubs (planning only)
 ```
-
-## Recipe pool
-
-| Source | Role |
-|--------|------|
-| **recipe-index.json** | Planning metadata (637+ entries) |
-| **recipes-bundled.json** | Offline metadata stubs (planning only) |
-| **IndexedDB** | Full bodies after online sync (TheMealDB API) |
-| **Spoonacular** (optional) | Extended pool with API key |
-
-Premium recipes are ranked via `tier`, `qualityScore`, `chef`, and `fineDiningMeta`. Online-only entries show a badge and link to the source recipe.
-
-## Preferences
-
-- **Diet style** — vegetarian, vegan, pescatarian, low carb, gluten-free, dairy-free (combinable; filters plan immediately)
-- **Exclusions** — fish, shellfish, beef, pork, duck, gluten, dairy, eggs, coriander + custom terms (fail-closed; stored plan IDs are sanitized on change)
-- **Portions** — sticky control above the bottom nav on Today/Week; scales ingredients and shopping list
-- **Units** — metric or imperial
-
-## Sync
-
-1. **TheMealDB** — syncs index IDs into IndexedDB (no API key required)
-2. **Spoonacular** — optional, paginated expansion (API key + quota)
-3. Progress appears under **Preferences → Refresh recipes**
-4. **Clear pool** resets IndexedDB and re-syncs
 
 ## Scripts
 
 ```bash
-npm test               # syntax + data + measures + exclusions + diet
-npm run test:syntax    # ES module syntax check (all js/ files)
-npm run test:data      # Validate JSON data + compliance rules
-npm run test:measures  # Measure parsing (no NaN in formatAmount)
-npm run test:exclusions
-npm run test:diet
-npm run build:data     # Rebuild index + bundled from TheMealDB
-npm run patch:data     # Merge catalog editorial into index + bundled
-npm run patch:tags     # Refresh exclude_tags on index entries
-npm run expand:catalog # Expand premium catalog seeds from index
-npm run curate:catalog # Curate premium catalog seeds
-npm run icons:build    # Regenerate PWA icons from assets/icons/icon.svg
+npm test                     # Full automated test & validation suite
+npm run test:syntax          # ES module syntax check (all js/ files)
+npm run test:data            # Validate JSON data + compliance rules + weather buckets
+npm run test:measures        # Measure parsing (no NaN in formatAmount)
+npm run test:exclusions      # Allergen filter + plan sanitize
+npm run test:diet            # Diet-style filters
+npm run test:inventory       # Home inventory matching
+npm run test:variety         # Weighted pick + 7-day cold rainy week anti-repetition simulation
+npm run test:dish-nutrition  # Dish-family taxonomy, weekly caps & nutrition balance
+npm run test:ai              # Local generator, BYOK schema & allergen fail-closed tests
+npm run test:i18n            # EN/DE translation key parity & switching
+npm run test:release-smoke   # SW precache, manifest, cache version & shell checks
+npm run build:original       # Regenerate assets/dishes/*.svg & data/recipes-original.json
 ```
 
 ## Local dev
@@ -85,30 +72,10 @@ python3 -m http.server 8080
 # open http://localhost:8080
 ```
 
-After a service worker update, use the in-app **Reload** banner or hard-reload the page (current cache version in `js/config.js`, e.g. **v32**). First launch runs a background sync to fill IndexedDB.
-
-## Browser smoke test
-
-Manual checks after changes:
-
-1. App loads without console errors
-2. **Today** — hero image matches recipe; ingredients without `NaN`; portion bar visible while scrolling to shopping list
-3. **Week** — all 7 days; portion controls in shopping accordion
-4. **Preferences** — exclusions and diet toggles remove incompatible dishes immediately (e.g. fish + shellfish → no prawn dishes)
-5. **Reset menu** changes selections
-6. **Refresh recipes** updates pool sync status
-7. Offline reload works after the service worker installs
-
-## Deployment (GitHub Pages)
-
-Public deployments should follow [TheMealDB terms of use](https://www.themealdb.com/terms_of_use.php): attribute the data source in the app, use official API endpoints, and consider a [Patreon supporter key](https://www.patreon.com/themealdb) for production traffic.
-
-Live demo: [https://d3njo.github.io/GourmetOS/](https://d3njo.github.io/GourmetOS/)
+After a service worker update, use the in-app **Reload** banner or hard-reload the page (current cache version in `js/config.js`: **v36**).
 
 ## License
 
-GourmetOS application code is licensed under **GNU GPL v3.0 or later** — see [LICENSE](LICENSE).
+GourmetOS application code and `data/recipes-original.json` are licensed under **GNU GPL v3.0 or later** — see [LICENSE](LICENSE).
 
-Recipe metadata in `data/` is planning information with links to original publishers; full instructions are fetched at runtime via the TheMealDB API. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-Automated compliance checks do not replace legal advice.
+External recipe metadata in `data/recipe-index.json` and `data/recipes-bundled.json` is planning information with links to original publishers; full third-party instructions are fetched at runtime via TheMealDB. Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -86,10 +86,10 @@ export async function renderExploreView() {
   const excluded = getPreferences().excludedTags || [];
 
   const filtered = (db.recipes || []).filter((r) => {
-    if (!isRecipeAllowed(r, excluded)) return false;
+    if (!isRecipeAllowed(r, { presetTags: excluded })) return false;
     if (!matchesSourceFilter(r, exploreState.source)) return false;
     if (exploreState.family !== 'all' && inferDishFamily(r) !== exploreState.family) return false;
-    if (exploreState.mealType !== 'all' && !(r.meal_types || []).includes(exploreState.mealType)) return false;
+    if (exploreState.mealType !== 'all' && !(r.meal_type || []).includes(exploreState.mealType)) return false;
     if (exploreState.effort !== 'all' && (r.effort || 'medium') !== exploreState.effort) return false;
     if (exploreState.weather !== 'all' && r.weather_primary !== exploreState.weather && !(r.weather_tags || []).includes(exploreState.weather)) return false;
     if (!matchesSearch(r, exploreState.query)) return false;

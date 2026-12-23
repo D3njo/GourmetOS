@@ -333,7 +333,10 @@ export async function buildWeeklyPlan(forecast, excludedTags = [], options = {})
 
   const safeDays = days.map((day, index) => {
     const slots = day.slots.map((slot) => {
-      const resolvedSelected = resolvedMap.get(slot.recipeId) || slot.selected;
+      const rawResolved = resolvedMap.get(slot.recipeId);
+      const resolvedSelected = rawResolved
+        ? prepareRecipe(rawResolved, { weatherTag: day.weatherTag })
+        : slot.selected;
       const mergedSelected =
         resolvedSelected && slot.selected?._recReasons
           ? { ...resolvedSelected, _recReasons: slot.selected._recReasons, _recScore: slot.selected._recScore }
@@ -341,7 +344,10 @@ export async function buildWeeklyPlan(forecast, excludedTags = [], options = {})
       const resolved = {
         ...slot,
         selected: mergedSelected,
-        alternatives: slot.alternatives.map((a) => resolvedMap.get(a.id) || a)
+        alternatives: slot.alternatives.map((a) => {
+          const resolvedAlt = resolvedMap.get(a.id);
+          return resolvedAlt ? prepareRecipe(resolvedAlt, { weatherTag: day.weatherTag }) : a;
+        })
       };
       return enforceAllergenSafetyOnSlot(resolved, day, index, db.recipes, excludedTags, diversity);
     });

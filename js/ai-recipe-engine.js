@@ -93,33 +93,34 @@ export function parseAndValidateAiRecipePayload(rawText, options = {}) {
     mealType = 'dinner',
     effortLevel = 'medium',
     provider = 'llm',
-    exclusionContext = null
+    exclusionContext = null,
+    excludedTags = null
   } = options;
 
   let parsed;
   try {
-    parsed = JSON.parse(stripJsonFences(rawText));
+    parsed = typeof rawText === 'string' ? JSON.parse(stripJsonFences(rawText)) : rawText;
   } catch (err) {
-    return { error: `Invalid JSON from AI provider: ${err.message}` };
+    return { ok: false, error: `Invalid JSON from AI provider: ${err.message}` };
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return { error: 'AI payload is not an object' };
+    return { ok: false, error: 'AI payload is not an object' };
   }
 
   const nameEn = String(parsed.name_en || parsed.name || '').trim();
   const nameDe = String(parsed.name_de || nameEn).trim();
-  if (nameEn.length < 3) return { error: 'AI recipe missing valid name' };
+  if (nameEn.length < 3) return { ok: false, error: 'AI recipe missing valid name' };
 
   const ingredients = (Array.isArray(parsed.ingredients) ? parsed.ingredients : [])
     .map(normalizeIngredient)
     .filter(Boolean);
-  if (ingredients.length < 3) return { error: 'AI recipe must include at least 3 ingredients' };
+  if (ingredients.length < 3) return { ok: false, error: 'AI recipe must include at least 3 ingredients' };
 
   const steps = (Array.isArray(parsed.steps) ? parsed.steps : [])
     .map(normalizeStep)
     .filter(Boolean);
-  if (steps.length < 2) return { error: 'AI recipe must include at least 2 steps' };
+  if (steps.length < 2) return { ok: false, error: 'AI recipe must include at least 2 steps' };
 
   const descEn = String(parsed.description_en || parsed.description || nameEn).trim();
   const descDe = String(parsed.description_de || descEn).trim();
@@ -202,12 +203,14 @@ export function parseAndValidateAiRecipePayload(rawText, options = {}) {
   recipe.exclude_tags = inferRecipeExcludeTags(recipe);
   recipe.nutrition = estimateRecipeNutrition(recipe);
 
-  const ctx = exclusionContext || getActiveExclusionContext();
+  const ctx =
+    exclusionContext ||
+    getActiveExclusionContext(excludedTags ? { presetTags: excludedTags } : {});
   if (!isRecipeAllowed(recipe, ctx)) {
-    return { error: 'Generated recipe violated active allergen or diet exclusions' };
+    return { ok: false, error: 'Generated recipe violated active allergen or diet exclusions' };
   }
 
-  return { recipe: enrichRecipeComplexity(recipe) };
+  return { ok: true, recipe: enrichRecipeComplexity(recipe) };
 }
 
 function buildLlmPrompt(options, ctx) {

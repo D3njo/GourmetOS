@@ -8,13 +8,13 @@ import { inferProtein } from './recipe-meta.js';
 import { inferDishFamily } from './dish-family.js';
 
 const VEGGIE_PATTERN =
-  /\b(spinach|spinat|kale|grünkohl|broccoli|brokkoli|cauliflower|blumenkohl|zucchini|courgette|aubergine|eggplant|pepper|paprika|tomato|tomate|carrot|karotte|möhre|fennel|fenchel|asparagus|spargel|green bean|bok choy|pak choi|cabbage|kohl|chard|mangold|arugula|rucola|lettuce|salat|cucumber|gurke|radish|beetroot|rote bete|mushroom|pilz|champignon|shiitake|squash|kürbis|pumpkin|artichoke|leek|lauch|celery|sellerie|peas|erbsen|edamame|avocado|brussels sprout|rosenkohl|sweet potato|süßkartoffel)\b/i;
+  /\b(spinach|spinat|kale|grünkohl|broccoli|brokkoli|cauliflower|blumenkohl|zucchini|courgettes?|aubergines?|eggplants?|peppers?|paprika|tomato(?:es)?|tomaten?|carrots?|karotten?|möhren?|fennel|fenchel|asparagus|spargel|green beans?|bok choy|pak choi|cabbage|kohl|chard|mangold|arugula|rucola|lettuce|salat|cucumbers?|gurken?|radish(?:es)?|beetroot|rote bete|mushrooms?|pilze?|champignons?|shiitake|squash|kürbis|pumpkin|artichokes?|leeks?|lauch|celery|sellerie|peas|erbsen|edamame|avocados?|brussels sprouts?|rosenkohl|sweet potato(?:es)?|süßkartoffeln?)\b/i;
 
 const LEGUME_PATTERN =
-  /\b(lentil|linse|chickpea|kichererbse|black bean|white bean|kidney bean|cannellini|borlotti|pinto|edamame|tofu|tempeh|hummus|falafel|dal|dhal|fava|broad bean|lupin|bohnen|split pea)\b/i;
+  /\b(lentils?|linsen?|chickpeas?|kichererbsen?|black beans?|white beans?|kidney beans?|cannellini|borlotti|pinto|edamame|tofu|tempeh|hummus|falafel|dal|dhal|fava|broad beans?|lupin|bohnen|split peas?)\b/i;
 
 const OMEGA3_PATTERN =
-  /\b(salmon|lachs|mackerel|makrele|sardine|herring|hering|trout|forelle|anchov|tuna|thunfisch|sea bass|wolfsbarsch|cod|kabeljau|halibut|chia|flax|leinsamen|walnut|walnuss|hemp)\b/i;
+  /\b(salmon|lachs|mackerel|makrele|sardines?|herring|hering|trout|forelle|anchov\w*|tuna|thunfisch|sea bass|wolfsbarsch|cod|kabeljau|halibut|chia|flax|leinsamen|walnuts?|waln[uü]ss\w*|hemp)\b/i;
 
 const WHOLE_GRAIN_PATTERN =
   /\b(quinoa|farro|dinkel|spelt|barley|gerste|bulgur|buckwheat|buchweizen|brown rice|vollkorn|whole[\s-]?wheat|whole[\s-]?grain|oats|hafer|millet|hirse|rye|roggen|soba|freekeh|wild rice)\b/i;
@@ -152,7 +152,8 @@ export function estimateRecipeNutrition(recipe) {
  * Active nutrition balance adjustment during weekly plan scoring.
  * Rewards recipes that fill current weekly gaps (greens, fiber, legumes, omega-3, protein).
  */
-export function nutritionBalanceBoost(recipe, weekNutrition = null) {
+export function nutritionBalanceBoost(recipe, weekNutritionInput = null) {
+  const weekNutrition = weekNutritionInput?.nutrition || weekNutritionInput;
   if (!recipe || !weekNutrition || weekNutrition.meals < 1) {
     return { boost: 0, reasons: [] };
   }
@@ -215,7 +216,10 @@ export function summarizeWeekNutrition(weeklyPlan) {
   const families = new Set();
 
   for (const day of weeklyPlan || []) {
-    for (const recipe of day.recipes || []) {
+    const recipes = day.recipes?.length
+      ? day.recipes
+      : (day.slots || []).map((s) => s?.selected).filter(Boolean);
+    for (const recipe of recipes) {
       if (!recipe) continue;
       const n = estimateRecipeNutrition(recipe);
       totalMeals += 1;
@@ -235,8 +239,10 @@ export function summarizeWeekNutrition(weeklyPlan) {
   if (!totalMeals) {
     return {
       totalMeals: 0,
+      mealCount: 0,
       avgKcal: 0,
       avgProtein: 0,
+      avgProteinG: 0,
       avgCarbs: 0,
       avgFat: 0,
       proteinPct: 0,
@@ -275,8 +281,10 @@ export function summarizeWeekNutrition(weeklyPlan) {
 
   return {
     totalMeals,
+    mealCount: totalMeals,
     avgKcal,
     avgProtein,
+    avgProteinG: avgProtein,
     avgCarbs,
     avgFat,
     proteinPct,

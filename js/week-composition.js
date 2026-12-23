@@ -136,7 +136,10 @@ export function computeCompositionScore(weeklyPlan) {
   const efforts = [];
 
   for (const day of weeklyPlan) {
-    for (const recipe of day.recipes || []) {
+    const recipes = day.recipes?.length
+      ? day.recipes
+      : (day.slots || []).map((s) => s?.selected).filter(Boolean);
+    for (const recipe of recipes) {
       if (!recipe) continue;
       proteins.add(inferProtein(recipe));
       if (recipe.cuisine) cuisines.add(recipe.cuisine);
